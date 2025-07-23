@@ -1,66 +1,70 @@
 // src/components/Layout/MainLayout.tsx
-import { Layout, Menu } from "antd";
+import { useSelector, useDispatch } from "react-redux";
+import type { RootState, AppDispatch } from '@/store/index';
+import { toggleSidebar } from '@/store/slices/uiSlice';
 import { Outlet, Link, useLocation } from "react-router-dom";
-// import { CodeOutlined, BarChartOutlined, LightbulbOutlined } from 'lucide-react';
 import { routes } from "@/router/index";
 import ToggleTheme from '@/components/Layout/ToggleTheme'
 import '@/components/Layout/MainLayout.css'
-import { useSelector } from "react-redux";
-import type { RootState} from '@/store/index'; // Redux根状态类型
 import ToggleSidebar from "@/components/Layout/ToggleSidebar"; 
 
-const { Header, Sider, Content } = Layout;
-
 const MainLayout = () => {
-  const location = useLocation(); // 获取当前路由路径
+  const location = useLocation();
+  const dispatch = useDispatch<AppDispatch>();
   const sidebarCollapsed = useSelector((state: RootState) => state.ui.isSidebarOpen);
-
-
-
-  // 提取子路由作为导航菜单
   const navRoutes = routes.find((route) => route.path === "/")?.children || [];
 
+  // 判断是否为移动端
+  const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches;
+
+  // 菜单点击：移动端时关闭侧边栏
+  const handleMenuClick = () => {
+    if (isMobile && sidebarCollapsed) {
+      dispatch(toggleSidebar());
+    }
+  };
+
+  // 遮罩点击：关闭侧边栏
+  const handleMaskClick = () => {
+    if (sidebarCollapsed) {
+      dispatch(toggleSidebar());
+    }
+  };
+
   return (
-    <Layout style={{ minHeight: "100vh" }} className="main-layout">
+    <div className="main-layout-grid">
       {/* 侧边栏导航 */}
-      <Sider theme="light"  collapsed={sidebarCollapsed} >
-        <div
-        className="text"
-        >
-          AI Code Analyzer
-        </div>
-        <Menu
-          mode="inline"
-          selectedKeys={[location.pathname]} // 高亮当前路由
-          items={navRoutes.map((route) => ({
-            key: route.path,
-            icon: route.icon,
-            label: <Link to={route.path}>{route.name}</Link>, // 路由跳转链接
-          }))}
-        />
-      </Sider>
-
-      <Layout>
-        {/* 顶部导航 */}
-        <Header
-          style={{
-            background: "#fff",
-            padding: "0 20px",
-            display: "flex",
-            justifyContent: "flex-end",
-            alignItems: "center",
-          }}
-        >
-          <ToggleSidebar />
-          <ToggleTheme />
-        </Header>
-
-        {/* 路由内容出口：当前路由对应的组件将渲染在这里 */}
-        <Content style={{ padding: "20px", background: "#f5f5f5" }}>
-          <Outlet />
-        </Content>
-      </Layout>
-    </Layout>
+      <div
+        className={`sidebar-area${isMobile ? ' mobile' : ''}${sidebarCollapsed ? ' open' : ''}`}
+      >
+        <div className="text">AI Code Analyzer</div>
+        <ul className="sidebar-nav">
+          {navRoutes.map((route) => (
+            <li
+              key={route.path}
+              className={location.pathname === route.path ? 'active' : ''}
+              onClick={handleMenuClick}
+            >
+              {route.icon && <span className="sidebar-icon">{route.icon}</span>}
+              <Link to={route.path}>{route.name}</Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {/* 遮罩层，仅移动端且侧边栏展开时显示 */}
+      {isMobile && sidebarCollapsed && (
+        <div className="sidebar-mask" onClick={handleMaskClick} />
+      )}
+      {/* 顶部导航 */}
+      <div className="header-area" >
+        <ToggleSidebar />
+        <ToggleTheme />
+      </div>
+      {/* 路由内容出口 */}
+      <div className="content-area">
+        <Outlet />
+      </div>
+    </div>
   );
 };
 
