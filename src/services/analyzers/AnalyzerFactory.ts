@@ -1,0 +1,106 @@
+import { BaseAnalyzer } from './BaseAnalyzer';
+import { TypeScriptAnalyzer } from './TypeScriptAnalyzer';
+import { JavaScriptAnalyzer } from './JavaScriptAnalyzer';
+import type { SupportedLanguage } from '@/types/analysis';
+
+export class AnalyzerFactory {
+  private static analyzers = new Map<SupportedLanguage, BaseAnalyzer>();
+  private static extensionMap = new Map<string, SupportedLanguage>();
+
+  static {
+    // 注册分析器
+    this.registerAnalyzer('typescript', new TypeScriptAnalyzer());
+    this.registerAnalyzer('javascript', new JavaScriptAnalyzer());
+  }
+
+  /**
+   * 注册新的分析器
+   */
+  static registerAnalyzer(language: SupportedLanguage, analyzer: BaseAnalyzer): void {
+    this.analyzers.set(language, analyzer);
+    
+    // 建立文件扩展名映射
+    analyzer.getSupportedExtensions().forEach(ext => {
+      this.extensionMap.set(ext, language);
+    });
+  }
+
+  /**
+   * 根据语言获取分析器
+   */
+  static getAnalyzer(language: SupportedLanguage): BaseAnalyzer {
+    const analyzer = this.analyzers.get(language);
+    if (!analyzer) {
+      throw new Error(`Unsupported language: ${language}`);
+    }
+    return analyzer;
+  }
+
+  /**
+   * 根据文件扩展名自动检测语言并获取分析器
+   */
+  static getAnalyzerByExtension(filename: string): BaseAnalyzer {
+    const ext = this.getFileExtension(filename);
+    const language = this.extensionMap.get(ext);
+    
+    if (!language) {
+      throw new Error(`Unsupported file extension: ${ext}`);
+    }
+    
+    return this.getAnalyzer(language);
+  }
+
+  /**
+   * 根据代码内容自动检测语言
+   */
+  static detectLanguage(code: string, filename?: string): SupportedLanguage {
+    // 优先根据文件名检测
+    if (filename) {
+      try {
+        const ext = this.getFileExtension(filename);
+        const language = this.extensionMap.get(ext);
+        if (language) return language;
+      } catch {
+        // 继续使用内容检测
+      }
+    }
+
+    // 根据代码内容特征检测
+    if (this.hasTypeScriptFeatures(code)) {
+      return 'typescript';
+    }
+    
+    return 'javascript'; // 默认为 JavaScript
+  }
+
+  /**
+   * 获取所有支持的语言
+   */
+  static getSupportedLanguages(): SupportedLanguage[] {
+    return Array.from(this.analyzers.keys());
+  }
+
+  /**
+   * 获取所有支持的文件扩展名
+   */
+  static getSupportedExtensions(): string[] {
+    return Array.from(this.extensionMap.keys());
+  }
+
+  private static getFileExtension(filename: string): string {
+    const lastDot = filename.lastIndexOf('.');
+    return lastDot > 0 ? filename.substring(lastDot) : '';
+  }
+
+  private static hasTypeScriptFeatures(code: string): boolean {
+    const tsFeatures = [
+      /:\s*\w+/,  // 类型注解
+      /interface\s+\w+/,  // 接口声明
+      /type\s+\w+\s*=/,  // 类型别名
+      /<\w+>/,  // 泛型
+      /as\s+\w+/,  // 类型断言
+    ];
+    
+    return tsFeatures.some(pattern => pattern.test(code));
+  }
+}

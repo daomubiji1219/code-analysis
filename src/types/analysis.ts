@@ -10,7 +10,8 @@ export interface AnalysisError {
 export interface FunctionInfo {
   name: string;
   startLine: number;
-  lineCount: number;
+  endLine: number;
+  parameters: number;
   cyclomaticComplexity: number;
   cognitiveComplexity: number;
 }
@@ -51,3 +52,16 @@ export interface AnalysisResult {
   security: SecurityIssue[];
   timestamp: number;
 }
+
+// 扩展现有类型以支持JavaScript特定分析
+export interface JSAnalysisResult extends ComplexityReport {
+  esVersion: string; // JavaScript版本信息
+  moduleType: 'commonjs' | 'esm' | 'script'; // 模块类型
+  errors: string[];
+}
+
+export interface TSAnalysisResult extends ComplexityReport {
+  errors:string[];
+}
+
+export type SupportedLanguage = 'typescript' | 'javascript';
