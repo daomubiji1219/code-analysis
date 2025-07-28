@@ -1,4 +1,5 @@
-import type { FunctionInfo, JSAnalysisResult, TSAnalysisResult} from '@/types/analysis';
+import type { FunctionInfo} from '@/types/analysis';
+import type { JSAnalysisResult, TSAnalysisResult } from '@/types/analysis';
 
 export interface AnalysisResult {
   cyclomaticComplexity: number;
@@ -15,7 +16,7 @@ export abstract class BaseAnalyzer {
    * @param code 待解析的代码
    * @returns 解析结果
    */
-  abstract analyze(code: string): AnalysisResult|TSAnalysisResult|JSAnalysisResult;
+  abstract analyze(code: string): AnalysisResult | JSAnalysisResult | TSAnalysisResult;
 
   /**
    * 获取支持的文件扩展名
@@ -32,7 +33,7 @@ export abstract class BaseAnalyzer {
    * @param code 代码字符串
    * @returns 标准化的分析结果
    */
-  protected executeAnalysis(code: string): AnalysisResult {
+  protected executeAnalysis(code: string): AnalysisResult | JSAnalysisResult | TSAnalysisResult {
     // 通用的预处理逻辑
     const preprocessedCode = this.preprocessCode(code);
     
@@ -53,7 +54,7 @@ export abstract class BaseAnalyzer {
   /**
    * 结果后处理（可被子类重写）
    */
-  protected postprocessResult(result: AnalysisResult|TSAnalysisResult|JSAnalysisResult): AnalysisResult {
+  protected postprocessResult(result: AnalysisResult | JSAnalysisResult | TSAnalysisResult): AnalysisResult | JSAnalysisResult | TSAnalysisResult {
     return {
       ...result,
       timestamp: Date.now()
