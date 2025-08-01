@@ -6,6 +6,8 @@ import type { AnalysisError } from "@/types/analysis";
 export type SyntaxError = AnalysisError;
 
 export class JavaScriptSyntaxChecker {
+  // ==================== 核心检查方法 ====================
+
   /**
    * 检查基础语法错误（仅检查真正的语法问题）
    */
@@ -40,45 +42,6 @@ export class JavaScriptSyntaxChecker {
         severity: 'error'
       }];
     }
-  }
-
-  /**
-   * 仅获取语法诊断，避免语义分析的复杂性
-   */
-  private getSyntaxDiagnosticsOnly(sourceFile: ts.SourceFile): ts.Diagnostic[] {
-    // 创建最简化的编译器选项
-    const options: ts.CompilerOptions = {
-      allowJs: true,
-      target: ts.ScriptTarget.ES2020,
-      module: ts.ModuleKind.None, // 避免模块解析
-      noResolve: true, // 不解析导入
-      skipLibCheck: true, // 跳过库检查
-      noEmit: true
-    };
-
-    // 创建简化的编译器主机
-    const host: ts.CompilerHost = {
-      getSourceFile: (fileName) => fileName === sourceFile.fileName ? sourceFile : undefined,
-      writeFile: () => {},
-      getCurrentDirectory: () => '',
-      getDirectories: () => [],
-      fileExists: () => false, // 简化：假设没有其他文件
-      readFile: () => undefined,
-      getCanonicalFileName: (fileName) => fileName,
-      useCaseSensitiveFileNames: () => true,
-      getNewLine: () => '\n',
-      getDefaultLibFileName: () => '' // 不使用默认库
-    };
-
-    const program = ts.createProgram([sourceFile.fileName], options, host);
-    
-    // 只返回语法错误，过滤掉模块相关错误
-    return program.getSyntacticDiagnostics(sourceFile).filter(diagnostic => {
-      const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n');
-      // 过滤掉模块解析相关的错误
-      return !message.includes('Cannot find module') && 
-             !message.includes('Cannot find name');
-    });
   }
 
   /**
@@ -127,5 +90,46 @@ export class JavaScriptSyntaxChecker {
     });
 
     return issues;
+  }
+
+  // ==================== 私有辅助方法 ====================
+
+  /**
+   * 仅获取语法诊断，避免语义分析的复杂性
+   */
+  private getSyntaxDiagnosticsOnly(sourceFile: ts.SourceFile): ts.Diagnostic[] {
+    // 创建最简化的编译器选项
+    const options: ts.CompilerOptions = {
+      allowJs: true,
+      target: ts.ScriptTarget.ES2020,
+      module: ts.ModuleKind.None, // 避免模块解析
+      noResolve: true, // 不解析导入
+      skipLibCheck: true, // 跳过库检查
+      noEmit: true
+    };
+
+    // 创建简化的编译器主机
+    const host: ts.CompilerHost = {
+      getSourceFile: (fileName) => fileName === sourceFile.fileName ? sourceFile : undefined,
+      writeFile: () => {},
+      getCurrentDirectory: () => '',
+      getDirectories: () => [],
+      fileExists: () => false, // 简化：假设没有其他文件
+      readFile: () => undefined,
+      getCanonicalFileName: (fileName) => fileName,
+      useCaseSensitiveFileNames: () => true,
+      getNewLine: () => '\n',
+      getDefaultLibFileName: () => '' // 不使用默认库
+    };
+
+    const program = ts.createProgram([sourceFile.fileName], options, host);
+    
+    // 只返回语法错误，过滤掉模块相关错误
+    return program.getSyntacticDiagnostics(sourceFile).filter(diagnostic => {
+      const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n');
+      // 过滤掉模块解析相关的错误
+      return !message.includes('Cannot find module') && 
+             !message.includes('Cannot find name');
+    });
   }
 }

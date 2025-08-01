@@ -1,5 +1,5 @@
 import { AnalyzerFactory } from '@/services/analyzers/AnalyzerFactory';
-import type { TSAnalysisResult, JSAnalysisResult, SupportedLanguage } from '../types/analysis';
+import type { TSAnalysisResult, JSAnalysisResult, SupportedLanguage } from '@/types/analysis';
 
 export class ParserService {
 

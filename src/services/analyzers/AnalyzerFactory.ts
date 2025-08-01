@@ -2,6 +2,71 @@ import { BaseAnalyzer } from './BaseAnalyzer';
 import { TypeScriptAnalyzer } from './TypeScriptAnalyzer';
 import { JavaScriptAnalyzer } from './JavaScriptAnalyzer';
 import type { SupportedLanguage } from '@/types/analysis';
+// import type { ISyntaxAnalyzer, ISecurityAnalyzer, IQualityAnalyzer } from '@/types/analysis';
+
+// export abstract class AbstractAnalyzerFactory{
+//   abstract createSyntaxAnalyzer():ISyntaxAnalyzer;
+//   abstract createSecurityAnalyzer():ISecurityAnalyzer;
+//   abstract createQualityAnalyzer():IQualityAnalyzer;
+// }
+
+// class TypeScriptAnalyzerFactory extends AbstractAnalyzerFactory{
+//   createSyntaxAnalyzer(): ISyntaxAnalyzer {
+//     return new TypeScriptSyntaxAnalyzer();
+//   }
+//   createSecurityAnalyzer(): ISecurityAnalyzer {
+//     return new TypeScriptSecurityAnalyzer();
+//   }
+//   createQualityAnalyzer(): IQualityAnalyzer {
+//     return new TypeScriptQualityAnalyzer();
+//   }
+// }
+
+// class JavaScriptAnalyzerFactory extends AbstractAnalyzerFactory{
+//   createSyntaxAnalyzer(): ISyntaxAnalyzer {
+//     return new JsSyntaxAnalyzer();
+//   }
+//   createSecurityAnalyzer(): ISecurityAnalyzer {
+//     return new JsSecurityAnalyzer();
+//   }
+//   createQualityAnalyzer(): IQualityAnalyzer {
+//     return new JsQualityAnalyzer();
+//   }
+// }
+
+// class AnalyzerFactorRegistry{
+//   private static instance:AnalyzerFactorRegistry;
+//   private factories=new Map<string,AbstractAnalyzerFactory>()
+
+//   private constructor(){}
+
+//   static getInstance(){
+//     if(!this.instance){
+//       this.instance=new AnalyzerFactorRegistry();
+//     }
+//     return this.instance;
+//   }
+
+//   registerFactory(language:string,factory:AbstractAnalyzerFactory){
+//     this.factories.set(language,factory);
+//   }
+
+//   getFactory(language:string){
+//     const factory=this.factories.get(language);
+//     if(!factory){
+//       throw new Error(`No factory registered for language ${language}`);
+//     }
+//     return factory
+//   }
+// }
+
+
+
+
+
+
+
+
 
 export class AnalyzerFactory {
   private static analyzers = new Map<SupportedLanguage, BaseAnalyzer>();
@@ -13,17 +78,7 @@ export class AnalyzerFactory {
     this.registerAnalyzer('javascript', new JavaScriptAnalyzer());
   }
 
-  /**
-   * 注册新的分析器
-   */
-  static registerAnalyzer(language: SupportedLanguage, analyzer: BaseAnalyzer): void {
-    this.analyzers.set(language, analyzer);
-    
-    // 建立文件扩展名映射
-    analyzer.getSupportedExtensions().forEach(ext => {
-      this.extensionMap.set(ext, language);
-    });
-  }
+  // ==================== 核心工厂方法 ====================
 
   /**
    * 根据语言获取分析器
@@ -49,6 +104,22 @@ export class AnalyzerFactory {
     
     return this.getAnalyzer(language);
   }
+
+  // ==================== 注册和配置方法 ====================
+
+  /**
+   * 注册新的分析器
+   */
+  static registerAnalyzer(language: SupportedLanguage, analyzer: BaseAnalyzer): void {
+    this.analyzers.set(language, analyzer);
+    
+    // 建立文件扩展名映射
+    analyzer.getSupportedExtensions().forEach(ext => {
+      this.extensionMap.set(ext, language);
+    });
+  }
+
+  // ==================== 检测和查询方法 ====================
 
   /**
    * 根据代码内容自动检测语言
@@ -86,6 +157,8 @@ export class AnalyzerFactory {
   static getSupportedExtensions(): string[] {
     return Array.from(this.extensionMap.keys());
   }
+
+  // ==================== 私有工具方法 ====================
 
   private static getFileExtension(filename: string): string {
     const lastDot = filename.lastIndexOf('.');

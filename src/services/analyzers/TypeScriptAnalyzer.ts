@@ -2,7 +2,11 @@ import * as ts from "typescript";
 import type { ComplexityReport, FunctionInfo, TSAnalysisResult } from "@/types/analysis";
 import { BaseAnalyzer } from './BaseAnalyzer';
 import { TypeScriptSyntaxChecker } from './SyntaxChecker/TypeScriptSyntaxChecker';
-import { ASTTraverser, type NodeVisitor } from './ASTTraverser';
+import { ASTTraverser } from './ASTTraverser';
+import type { NodeVisitor } from "@/types/traverse";
+import { extractFunctions } from "@/utils/analyzers/extractFunctionInfo";
+import { analyzeCodeSmells } from "@/services/analyzers/CodeSmell/index";
+import { SecurityChecker } from './SecurityChecker';
 
 //源文件，语法错误，遍历节点，复杂度分析
 
@@ -16,6 +20,8 @@ export class TypeScriptAnalyzer extends BaseAnalyzer {
     this.astTraverser = new ASTTraverser();
   }
 
+  // ==================== 核心接口方法 ====================
+  
   getLanguageName(): string {
     return 'typescript';
   }
@@ -24,16 +30,89 @@ export class TypeScriptAnalyzer extends BaseAnalyzer {
     return ['.ts', '.tsx'];
   }
 
+  /**
+   * 主要分析入口 - 分析TypeScript代码
+   * @param code 待分析的TypeScript代码
+   * @returns TypeScript分析结果
+   */
   analyze(code: string): TSAnalysisResult {
     const sourceFile = this.parseCode(code);
     const syntaxErrors = this.getSyntaxErrors(code);
     const complexity = this.analyzeComplexity(sourceFile);
+    const codeSmells = analyzeCodeSmells(code);
+    
+    // 添加安全检测
+    const securityIssues = SecurityChecker.analyze(code);
     
     return {
       ...complexity,
-      errors: syntaxErrors
+      errors: syntaxErrors,
+      codeSmells,
+      security: securityIssues
     };
   }
+
+  // ==================== 主要分析方法 ====================
+
+  /**
+   * 分析代码复杂度
+   * @param sourceFile AST根节点
+   * @returns 复杂度分析报告
+   */
+  analyzeComplexity(sourceFile: ts.SourceFile): ComplexityReport {
+    let cyclomaticComplexity = 1; // 圈复杂度初始值为1
+    let cognitiveComplexity = 0; // 认知复杂度初始值为0
+    const functions: FunctionInfo[] = extractFunctions(sourceFile);
+    
+    //visitor对象包含普通节点处理，函数节点处理，方法节点处理
+    const visitor: NodeVisitor = {
+      visitNode: (node) => {
+        // 计算圈复杂度
+        if (this.isComplexityNode(node)) {
+          cyclomaticComplexity++;
+        }
+
+        // 计算认知复杂度（简化版）
+        if (ts.isIfStatement(node) || ts.isSwitchStatement(node)) {
+          cognitiveComplexity += 1;
+        }
+        // 检查是否为嵌套的条件语句
+        if (ts.isIfStatement(node) && ts.isIfStatement(node.thenStatement)) {
+          // 假设已实现嵌套条件判断
+          cognitiveComplexity += 1;
+        }
+      },
+      
+    //   visitFunctionDeclaration: (node) => {
+    //     const funcInfo = extractFunctions(node);
+    //     // 为函数单独计算圈复杂度（简化版）
+    //     funcInfo.cyclomaticComplexity = this.calculateFunctionComplexity(node);
+    //     functions.push(funcInfo);
+    //   },
+      
+    //   visitMethodDeclaration: (node) => {
+    //     const funcInfo = extractFunctions(node);
+    //     // 为函数单独计算圈复杂度（简化版）
+    //     funcInfo.cyclomaticComplexity = this.calculateFunctionComplexity(node);
+    //     functions.push(funcInfo);
+    //   }
+    };
+
+    // 使用ASTTraverser进行遍历
+    this.astTraverser.traverse(sourceFile, visitor);
+
+    return {
+      cyclomaticComplexity,
+      cognitiveComplexity,
+      functions,
+      maintainabilityIndex: this.calculateMaintainabilityIndex(
+        cyclomaticComplexity,
+        functions.length
+      ),
+      codeSmells: []
+    };
+  }
+
   /**
    * 将代码字符串解析为TypeScript AST
    * @param code 待解析的TypeScript代码
@@ -70,7 +149,6 @@ export class TypeScriptAnalyzer extends BaseAnalyzer {
     });
   }
 
-  // 在TypeScriptAnalyzer类中添加以下方法
   /**
    * 遍历AST节点并执行回调函数
    * @param sourceFile AST根节点
@@ -87,6 +165,8 @@ export class TypeScriptAnalyzer extends BaseAnalyzer {
     };
     this.astTraverser.traverse(sourceFile, visitor);
   }
+
+  // ==================== 私有工具方法 ====================
 
   /**
    * 判断节点是否为影响圈复杂度的节点类型
@@ -113,100 +193,44 @@ export class TypeScriptAnalyzer extends BaseAnalyzer {
    * @param node 函数声明节点
    * @returns 函数信息对象
    */
-  private extractFunctionInfo(
-    node: ts.FunctionDeclaration | ts.MethodDeclaration
-  ): FunctionInfo {
-    const name = node.name?.getText() || "anonymous";
-    const startLine = node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line + 1;
-    const endLine = node.getSourceFile().getLineAndCharacterOfPosition(node.getEnd()).line + 1;
-    const parameters = node.parameters.length;
+  // private extractFunctionInfo(
+  //   node: ts.FunctionDeclaration | ts.MethodDeclaration
+  // ): FunctionInfo {
+  //   const name = node.name?.getText() || "anonymous";
+  //   const startLine = node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line + 1;
+  //   const endLine = node.getSourceFile().getLineAndCharacterOfPosition(node.getEnd()).line + 1;
+  //   const parameters = node.parameters.length;
 
-    return {
-      name,
-      startLine,
-      endLine,
-      parameters,
-      cyclomaticComplexity: 1, // 初始化为1，后续会更新
-      cognitiveComplexity: 0, // 初始化为0，后续会更新
-    };
-  }
+  //   return {
+  //     name,
+  //     startLine,
+  //     endLine,
+  //     parameters,
+  //     cyclomaticComplexity: 1, // 初始化为1，后续会更新
+  //     cognitiveComplexity: 0, // 初始化为0，后续会更新
+  //   };
+  // }
 
-  // 在TypeScriptAnalyzer类中添加以下方法
-  /**
-   * 分析代码复杂度
-   * @param sourceFile AST根节点
-   * @returns 复杂度分析报告
-   */
-  analyzeComplexity(sourceFile: ts.SourceFile): ComplexityReport {
-    let cyclomaticComplexity = 1; // 圈复杂度初始值为1
-    let cognitiveComplexity = 0; // 认知复杂度初始值为0
-    const functions: FunctionInfo[] = []; // 函数信息列表
 
-    const visitor: NodeVisitor = {
-      visitNode: (node) => {
-        // 计算圈复杂度
-        if (this.isComplexityNode(node)) {
-          cyclomaticComplexity++;
-        }
-
-        // 计算认知复杂度（简化版）
-        if (ts.isIfStatement(node) || ts.isSwitchStatement(node)) {
-          cognitiveComplexity += 1;
-        }
-        // 检查是否为嵌套的条件语句
-        if (ts.isIfStatement(node) && ts.isIfStatement(node.thenStatement)) {
-          // 假设已实现嵌套条件判断
-          cognitiveComplexity += 1;
-        }
-      },
-      
-      visitFunctionDeclaration: (node) => {
-        const funcInfo = this.extractFunctionInfo(node);
-        // 为函数单独计算圈复杂度（简化版）
-        funcInfo.cyclomaticComplexity = this.calculateFunctionComplexity(node);
-        functions.push(funcInfo);
-      },
-      
-      visitMethodDeclaration: (node) => {
-        const funcInfo = this.extractFunctionInfo(node);
-        // 为函数单独计算圈复杂度（简化版）
-        funcInfo.cyclomaticComplexity = this.calculateFunctionComplexity(node);
-        functions.push(funcInfo);
-      }
-    };
-
-    // 使用ASTTraverser进行遍历
-    this.astTraverser.traverse(sourceFile, visitor);
-
-    return {
-      cyclomaticComplexity,
-      cognitiveComplexity,
-      functions,
-      maintainabilityIndex: this.calculateMaintainabilityIndex(
-        cyclomaticComplexity,
-        functions.length
-      ),
-    };
-  }
 
   /**
    * 计算函数圈复杂度（简化版）
    * @param node 函数节点
    * @returns 函数圈复杂度
    */
-  private calculateFunctionComplexity(
-    node: ts.FunctionLikeDeclaration
-  ): number {
-    let complexity = 1;
-    const visit = (n: ts.Node) => {
-      if (this.isComplexityNode(n)) {
-        complexity++;
-      }
-      ts.forEachChild(n, visit);
-    };
-    visit(node);
-    return complexity;
-  }
+  // private calculateFunctionComplexity(
+  //   node: ts.FunctionLikeDeclaration
+  // ): number {
+  //   let complexity = 1;
+  //   const visit = (n: ts.Node) => {
+  //     if (this.isComplexityNode(n)) {
+  //       complexity++;
+  //     }
+  //     ts.forEachChild(n, visit);
+  //   };
+  //   visit(node);
+  //   return complexity;
+  // }
 
   /**
    * 计算可维护性指数（简化版）
@@ -229,21 +253,22 @@ export class TypeScriptAnalyzer extends BaseAnalyzer {
     return Math.round(index);
   }
 
-    analyzeJavaScript(code: string): TSAnalysisResult {
-    const sourceFile  = this.parseCode(code);
+  // 注释：此方法未被使用，JavaScriptAnalyzer已有自己的实现
+  // analyzeJavaScript(code: string): TSAnalysisResult {
+  //   const sourceFile  = this.parseCode(code);
 
-    // 检查语法错误
-    const syntaxErrors = this.getSyntaxErrors(code);
-    if (syntaxErrors.length > 0) {
-      console.warn("JavaScript syntax errors detected:", syntaxErrors);
-    }
+  //   // 检查语法错误
+  //   const syntaxErrors = this.getSyntaxErrors(code);
+  //   if (syntaxErrors.length > 0) {
+  //     console.warn("JavaScript syntax errors detected:", syntaxErrors);
+  //   }
 
-    // 复用TypeScript分析器的复杂度分析逻辑
-    const complexityReport = this.analyzeComplexity(sourceFile);
+  //   // 复用TypeScript分析器的复杂度分析逻辑
+  //   const complexityReport = this.analyzeComplexity(sourceFile);
 
-    return {
-      ...complexityReport,
-      errors: syntaxErrors,
-    };
-  }
+  //   return {
+  //     ...complexityReport,
+  //     errors: syntaxErrors,
+  //   };
+  // }
 }

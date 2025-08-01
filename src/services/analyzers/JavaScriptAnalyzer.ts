@@ -4,20 +4,25 @@ import type { JSAnalysisResult } from "@/types/analysis";
 import { BaseAnalyzer } from './BaseAnalyzer';
 import { TypeScriptAnalyzer } from "./TypeScriptAnalyzer"; // 复用TS分析器基础功能
 import { JavaScriptSyntaxChecker } from './SyntaxChecker/JavaScriptSyntaxChecker';
-import { ASTTraverser, type NodeVisitor } from './ASTTraverser';
+import { analyzeCodeSmells } from "@/services/analyzers/CodeSmell/index";
+import { SecurityChecker } from './SecurityChecker';
+// import { ASTTraverser } from './ASTTraverser';
+// import type { NodeVisitor } from './ASTTraverser';
 
 export class JavaScriptAnalyzer extends BaseAnalyzer {
   private tsAnalyzer: TypeScriptAnalyzer;
   private syntaxChecker: JavaScriptSyntaxChecker;
-  private astTraverser: ASTTraverser;
+  // private astTraverser: ASTTraverser;
 
   constructor() {
     super();
     this.tsAnalyzer = new TypeScriptAnalyzer();
     this.syntaxChecker = new JavaScriptSyntaxChecker();
-    this.astTraverser = new ASTTraverser();
+    // this.astTraverser = new ASTTraverser();
   }
 
+  // ==================== 核心接口方法 ====================
+  
   getLanguageName(): string {
     return 'javascript';
   }
@@ -29,6 +34,41 @@ export class JavaScriptAnalyzer extends BaseAnalyzer {
   analyze(code: string): JSAnalysisResult {
     return this.analyzeJavaScript(code);
   }
+
+  // ==================== 主要分析方法 ====================
+
+  /**
+   * 分析JavaScript代码
+   * @param code JavaScript代码字符串
+   * @returns JavaScript分析结果
+   */
+  analyzeJavaScript(code: string): JSAnalysisResult {
+    // 检测ECMAScript版本（简化版）
+    const esVersion = this.detectEsVersion(code);
+    const { sourceFile, moduleType } = this.parseJsCode(code, esVersion);
+
+    // 检查语法错误
+    const syntaxErrors = this.getJsSyntaxErrors(sourceFile);
+
+    // 复用TypeScript分析器的复杂度分析逻辑
+    const complexityReport = this.tsAnalyzer.analyzeComplexity(sourceFile);
+
+    // 分析代码异味
+    const codeSmells = analyzeCodeSmells(code);
+
+    // 添加安全检测
+    const securityIssues = SecurityChecker.analyze(code);
+
+    return {
+      ...complexityReport,
+      esVersion: this.getEsVersionName(esVersion),
+      moduleType,
+      errors: syntaxErrors,
+      codeSmells,
+      security: securityIssues,
+    };
+  }
+
   /**
    * 解析JavaScript代码为AST
    * @param code JavaScript代码字符串
@@ -58,26 +98,6 @@ export class JavaScriptAnalyzer extends BaseAnalyzer {
   }
 
   /**
-   * 检测JavaScript模块类型
-   * @param code 代码字符串
-   * @returns 模块类型
-   */
-  private detectModuleType(code: string): "commonjs" | "esm" | "script" {
-    if (
-      code.includes("require(") ||
-      code.includes("module.exports") ||
-      code.includes("exports.")
-    ) {
-      return "commonjs";
-    }
-    if (code.includes("import ") || code.includes("export ")) {
-      return "esm";
-    }
-    return "script";
-  }
-
-  // 在JavaScriptAnalyzer类中添加
-  /**
    * 获取JavaScript语法错误（简化版）
    * @param sourceFile 解析后的AST对象
    * @returns 语法错误信息列表
@@ -100,37 +120,25 @@ export class JavaScriptAnalyzer extends BaseAnalyzer {
     }
   }
 
+  // ==================== 私有工具方法 ====================
 
-
-
-
-
-
-
-
-  // 在JavaScriptAnalyzer类中添加
   /**
-   * 分析JavaScript代码
-   * @param code JavaScript代码字符串
-   * @returns JavaScript分析结果
+   * 检测JavaScript模块类型
+   * @param code 代码字符串
+   * @returns 模块类型
    */
-  analyzeJavaScript(code: string): JSAnalysisResult {
-    // 检测ECMAScript版本（简化版）
-    const esVersion = this.detectEsVersion(code);
-    const { sourceFile, moduleType } = this.parseJsCode(code, esVersion);
-
-    // 检查语法错误
-    const syntaxErrors = this.getJsSyntaxErrors(sourceFile);
-
-    // 复用TypeScript分析器的复杂度分析逻辑
-    const complexityReport = this.tsAnalyzer.analyzeComplexity(sourceFile);
-
-    return {
-      ...complexityReport,
-      esVersion: this.getEsVersionName(esVersion),
-      moduleType,
-      errors: syntaxErrors,
-    };
+  private detectModuleType(code: string): "commonjs" | "esm" | "script" {
+    if (
+      code.includes("require(") ||
+      code.includes("module.exports") ||
+      code.includes("exports.")
+    ) {
+      return "commonjs";
+    }
+    if (code.includes("import ") || code.includes("export ")) {
+      return "esm";
+    }
+    return "script";
   }
 
   /**
@@ -164,46 +172,48 @@ export class JavaScriptAnalyzer extends BaseAnalyzer {
     return versionMap[target] || "Unknown";
   }
 
-  // 在JavaScriptAnalyzer类中添加
-  /**
-   * 处理JavaScript特有节点（如var声明、函数表达式等）
-   * @param node AST节点
-   */
-  private handleJsSpecificNodes(node: ts.Node): void {
-    if (ts.isVariableDeclarationList(node)) {
-      // 处理var声明（与let/const区分）
-      // 处理var声明的变量追踪
-      if (node.flags & ts.NodeFlags.Let) {
-        // Found let declaration
-      } else if (node.flags & ts.NodeFlags.Const) {
-        // Found const declaration
-      } else {
-        // Found var declaration
-      }
-    } else if (ts.isFunctionExpression(node) && node.name) {
-      // 处理命名函数表达式
-      // Found named function expression
-    } else if (ts.isExportAssignment(node)) {
-      // 处理CommonJS导出
-      // Found export assignment
-    }
-  }
+  // 注释：此方法未被使用
+  // // 在JavaScriptAnalyzer类中添加
+  // /**
+  //  * 处理JavaScript特有节点（如var声明、函数表达式等）
+  //  * @param node AST节点
+  //  */
+  // private handleJsSpecificNodes(node: ts.Node): void {
+  //   if (ts.isVariableDeclarationList(node)) {
+  //     // 处理var声明（与let/const区分）
+  //     // 处理var声明的变量追踪
+  //     if (node.flags & ts.NodeFlags.Let) {
+  //       // Found let declaration
+  //     } else if (node.flags & ts.NodeFlags.Const) {
+  //       // Found const declaration
+  //     } else {
+  //       // Found var declaration
+  //     }
+  //   } else if (ts.isFunctionExpression(node) && node.name) {
+  //     // 处理命名函数表达式
+  //     // Found named function expression
+  //   } else if (ts.isExportAssignment(node)) {
+  //     // 处理CommonJS导出
+  //     // Found export assignment
+  //   }
+  // }
 
-  // 重写AST遍历方法以处理JavaScript节点
-  traverseAST(
-    sourceFile: ts.SourceFile,
-    callback: (node: ts.Node) => void
-  ): void {
-    const visitor: NodeVisitor = {
-      visitNode: (node) => {
-        // 处理JavaScript特定节点
-        this.handleJsSpecificNodes(node);
-        // 执行通用回调
-        callback(node);
-      }
-    };
-    this.astTraverser.traverse(sourceFile, visitor);
-  }
+  // 注释：此方法未被使用
+  // // 重写AST遍历方法以处理JavaScript节点
+  // traverseAST(
+  //   sourceFile: ts.SourceFile,
+  //   callback: (node: ts.Node) => void
+  // ): void {
+  //   const visitor: NodeVisitor = {
+  //     visitNode: (node) => {
+  //       // 处理JavaScript特定节点
+  //       this.handleJsSpecificNodes(node);
+  //       // 执行通用回调
+  //       callback(node);
+  //     }
+  //   };
+  //   this.astTraverser.traverse(sourceFile, visitor);
+  // }
 
 
 }
