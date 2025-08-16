@@ -1,44 +1,70 @@
 import { AnalyzerFactory } from '@/services/analyzers/AnalyzerFactory';
-import type { SupportedLanguage } from '@/types/analysis';
+import type { SupportedLanguage, JSAnalysisResult, TSAnalysisResult } from '@/types/analysis';
 
-interface ParserMessage {
+// Worker消息类型
+type ParserMessage = {
+  id?: number;
   type: 'PARSE_CODE';
   payload: {
     code: string;
     language?: SupportedLanguage;
     filename?: string;
   };
-}
+};
 
-self.onmessage = function(e: MessageEvent<ParserMessage>) {
-  const { type, payload } = e.data;
+type WorkerResponse = {
+  id?: number;
+  type: 'PARSE_COMPLETE' | 'PARSE_ERROR';
+  result?: JSAnalysisResult | TSAnalysisResult;
+  error?: string;
+};
+
+// Worker消息处理
+self.onmessage = async (event: MessageEvent<ParserMessage>) => {
+  const { id, type, payload } = event.data;
   
-  if (type === 'PARSE_CODE') {
-    try {
-      // 发送进度更新
-      self.postMessage({ type: 'PROGRESS', progress: 20 });
+  try {
+    switch (type) {
+      case 'PARSE_CODE': {
+        if (!payload) {
+          throw new Error('Missing payload for PARSE_CODE');
+        }
+        
+        const { code, language, filename } = payload;
+        
+        if (!code) {
+          throw new Error('Code is required');
+        }
+        
+        // 检测语言类型
+        const detectedLanguage = language || AnalyzerFactory.detectLanguage(filename || '', code);
+        
+        // 创建分析器
+        const analyzer = AnalyzerFactory.getAnalyzer(detectedLanguage);
+        
+        // 执行分析
+        const result = analyzer.analyze(code);
+        
+        const response: WorkerResponse = {
+          id,
+          type: 'PARSE_COMPLETE',
+          result
+        };
+        
+        self.postMessage(response);
+        break;
+      }
       
-      // 自动检测语言并获取分析器
-      const language = payload.language || AnalyzerFactory.detectLanguage(payload.code, payload.filename);
-      const analyzer = AnalyzerFactory.getAnalyzer(language);
-      
-      self.postMessage({ type: 'PROGRESS', progress: 50 });
-      
-      // 执行分析
-      const result = analyzer.analyze(payload.code);
-      
-      self.postMessage({ type: 'PROGRESS', progress: 100 });
-      
-      // 发送解析结果
-      self.postMessage({ 
-        type: 'PARSE_COMPLETE', 
-        result 
-      });
-    } catch (error) {
-      self.postMessage({ 
-        type: 'PARSE_ERROR', 
-        error: (error as Error).message
-      });
+      default:
+        throw new Error(`Unknown message type: ${type}`);
     }
+  } catch (error) {
+    const errorResponse: WorkerResponse = {
+      id,
+      type: 'PARSE_ERROR',
+      error: error instanceof Error ? error.message : 'Unknown error occurred'
+    };
+    
+    self.postMessage(errorResponse);
   }
 };

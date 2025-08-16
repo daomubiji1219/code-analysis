@@ -1,14 +1,21 @@
 // src/App.tsx
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { ConfigProvider } from 'antd';
-import { useSelector } from 'react-redux';
+import { useSelector, useDispatch } from 'react-redux';
 import { themes } from '@/theme/index';
 import { routes } from './router';
-import type { RootState } from '@/store/index';
+import type { RootState, AppDispatch } from '@/store/index';
+import { initializeAuth } from '@/store/slices/authSlice';
 import { useEffect } from 'react';
 
 const App = () => {
+  const dispatch = useDispatch<AppDispatch>();
   const currentTheme = useSelector((state: RootState) => state.ui.theme);
+  
+  // 初始化认证状态
+  useEffect(() => {
+    dispatch(initializeAuth());
+  }, [dispatch]);
   
   // 应用主题到document
   useEffect(() => {

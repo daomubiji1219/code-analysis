@@ -29,7 +29,7 @@ function detectDuplicativeCode(code: string): CodeSmell[] {
           const blockText = getNodeText(node.body);
           const normalizedText = normalizeCode(blockText);
           
-          if (normalizedText.length > 50) { // 只检查较长的代码块
+          if (normalizedText.length > 200) { // 只检查较长的代码块（提高阈值）
             const startLine = sourceFile.getLineAndCharacterOfPosition(node.body.getStart()).line + 1;
             
             if (!codeBlocks.has(normalizedText)) {
@@ -43,12 +43,12 @@ function detectDuplicativeCode(code: string): CodeSmell[] {
         }
       }
       
-      // 检查语句块
-      if (ts.isBlock(node) && node.statements.length >= 3) {
+      // 检查语句块（至少10个语句）
+      if (ts.isBlock(node) && node.statements.length >= 10) {
         const blockText = getNodeText(node);
         const normalizedText = normalizeCode(blockText);
         
-        if (normalizedText.length > 30) {
+        if (normalizedText.length > 100) { // 提高最小长度要求
           const startLine = sourceFile.getLineAndCharacterOfPosition(node.getStart()).line + 1;
           
           if (!codeBlocks.has(normalizedText)) {
@@ -92,14 +92,14 @@ function detectDuplicativeCode(code: string): CodeSmell[] {
         }
       });
       
-      // 检查连续重复的行序列
-      for (let i = 0; i < lines.length - 2; i++) {
-        const sequence = lines.slice(i, i + 3).map(normalizeCode).join('|');
-        if (sequence.length > 60) {
+      // 检查连续重复的行序列（至少10行）
+      for (let i = 0; i < lines.length - 9; i++) {
+        const sequence = lines.slice(i, i + 10).map(normalizeCode).join('|');
+        if (sequence.length > 200) { // 提高最小长度要求
           let duplicateStart = -1;
           
-          for (let j = i + 3; j < lines.length - 2; j++) {
-            const compareSequence = lines.slice(j, j + 3).map(normalizeCode).join('|');
+          for (let j = i + 10; j < lines.length - 9; j++) {
+            const compareSequence = lines.slice(j, j + 10).map(normalizeCode).join('|');
             if (sequence === compareSequence) {
               duplicateStart = j + 1;
               break;
@@ -110,7 +110,7 @@ function detectDuplicativeCode(code: string): CodeSmell[] {
             codeSmells.push({
               type: 'duplicate-lines',
               severity: 'warning',
-              message: `Duplicate code sequence found (lines ${i + 1}-${i + 3} and ${duplicateStart}-${duplicateStart + 2})`,
+              message: `Duplicate code sequence found (lines ${i + 1}-${i + 10} and ${duplicateStart}-${duplicateStart + 9})`,
               line: i + 1,
               suggestion: 'Extract the duplicate code into a reusable function or method'
             });

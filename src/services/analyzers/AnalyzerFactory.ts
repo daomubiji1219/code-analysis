@@ -74,8 +74,15 @@ export class AnalyzerFactory {
 
   static {
     // 注册分析器
-    this.registerAnalyzer('typescript', new TypeScriptAnalyzer());
-    this.registerAnalyzer('javascript', new JavaScriptAnalyzer());
+    const tsAnalyzer = new TypeScriptAnalyzer();
+    const jsAnalyzer = new JavaScriptAnalyzer();
+    
+    this.registerAnalyzer('typescript', tsAnalyzer);
+    this.registerAnalyzer('javascript', jsAnalyzer);
+    
+    // React语言类型映射到对应的分析器
+    this.registerAnalyzer('typescriptreact', tsAnalyzer);
+    this.registerAnalyzer('javascriptreact', jsAnalyzer);
   }
 
   // ==================== 核心工厂方法 ====================
@@ -136,12 +143,15 @@ export class AnalyzerFactory {
       }
     }
 
+    // 检测是否包含JSX语法
+    const hasJsx = this.hasJsxSyntax(code);
+    
     // 根据代码内容特征检测
     if (this.hasTypeScriptFeatures(code)) {
-      return 'typescript';
+      return hasJsx ? 'typescriptreact' : 'typescript';
     }
     
-    return 'javascript'; // 默认为 JavaScript
+    return hasJsx ? 'javascriptreact' : 'javascript';
   }
 
   /**
@@ -175,5 +185,18 @@ export class AnalyzerFactory {
     ];
     
     return tsFeatures.some(pattern => pattern.test(code));
+  }
+
+  private static hasJsxSyntax(code: string): boolean {
+    const jsxPatterns = [
+      /<[A-Z][a-zA-Z0-9]*[^>]*>/,  // 组件标签开始 <Component>
+      /<[a-z]+[^>]*>/,             // HTML标签开始 <div>
+      /<\/[A-Za-z][a-zA-Z0-9]*>/,  // 结束标签 </div>
+      /className=/,                // React特有的className属性
+      /onClick=/,                  // 事件处理器
+      /return\s*\(/                // return ( 通常后跟JSX
+    ];
+    
+    return jsxPatterns.some(pattern => pattern.test(code));
   }
 }

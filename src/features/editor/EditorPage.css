@@ -19,6 +19,57 @@
   width: 150px;
 }
 
-.analysis-icon {
-  /* 可以在这里添加图标样式 */
+
+/* 移动端响应式设计 */
+@media (max-width: 900px) {
+  .editor-toolbar {
+    flex-direction: column;
+    gap: 12px;
+    align-items: stretch;
+  }
+  
+  .language-selector {
+    justify-content: center;
+  }
+  
+  .editor-toolbar .ant-space {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  
+  /* 确保分析按钮不被侧边栏遮蔽 */
+  .editor-toolbar .ant-btn {
+    position: relative;
+    /* z-index: 1300; */
+  }
+  
+  /* 确保整个工具栏在移动端有足够的层级 */
+  .editor-toolbar {
+    position: relative;
+    /* z-index: 1300; */
+  }
+}
+
+@media (max-width: 600px) {
+  .editor-page-container {
+    padding: 8px;
+  }
+  
+  .editor-toolbar {
+    gap: 8px;
+  }
+  
+  .language-select {
+    width: 120px;
+  }
+  
+  .editor-toolbar .ant-space {
+    gap: 8px;
+  }
+  
+  .editor-toolbar .ant-btn {
+    font-size: 12px;
+    padding: 4px 8px;
+    height: auto;
+  }
 }

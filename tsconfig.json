@@ -3,5 +3,9 @@
   "references": [
     { "path": "./tsconfig.app.json" },
     { "path": "./tsconfig.node.json" }
+  ],
+  "exclude": [
+    "*/src/**/*.test.ts",
+    "*/src/**/*.test.tsx" // 同时排除 TSX 测试文件
   ]
 }

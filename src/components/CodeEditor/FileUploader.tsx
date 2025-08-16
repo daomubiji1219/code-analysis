@@ -10,11 +10,9 @@ interface FileUploaderProps {
 // 支持的文件类型映射
 const FILE_EXTENSIONS: Record<string, string> = {
   '.ts': 'typescript',
-  '.tsx': 'typescript',
+  '.tsx': 'typescriptreact',
   '.js': 'javascript',
-  '.jsx': 'javascript',
-  '.py': 'python',
-  '.java': 'java',
+  '.jsx': 'javascriptreact',
   '.html': 'html',
   '.css': 'css',
 };
@@ -46,7 +44,7 @@ export const FileUploader: React.FC<FileUploaderProps> = ({ onFileLoaded }) => {
       const language = FILE_EXTENSIONS[fileExtension];
       
       // 将内容传递给编辑器
-      onFileLoaded(content, language);
+      onFileLoaded(content, language);  //子传父
       message.success(`文件 ${file.name} 导入成功`);
     } catch (error) {
       message.error('文件读取失败，请重试');
@@ -81,7 +79,7 @@ export const FileUploader: React.FC<FileUploaderProps> = ({ onFileLoaded }) => {
       beforeUpload={handleFileUpload}
       showUploadList={false}
     >
-      <Tooltip title="上传代码文件 (.ts, .js, .py, .java等)">
+      <Tooltip title="上传代码文件 (.ts, .js等)">
         <Button 
           type="default" 
           icon={<UploadOutlined />} 

@@ -1,6 +1,9 @@
-import { XssChecker } from './XssChecker';
-import { SQLInjectionChecker } from './SQLInjection';
-import { MemoryChecker } from './MemoryChecker';
+// import { XssChecker } from './XssChecker';
+// import { SQLInjectionChecker } from './SQLInjection';
+// import { MemoryChecker } from './MemoryChecker';
+import { MemoryAnalyzer } from '@/services/analyzers/SecurityChecker/MemoryAnalyzer/MemoryAnalyzer';
+import { XssAnalyzer } from '@/services/analyzers/SecurityChecker/XSSAnalyzer/XSSAnalyzer';
+import { SQLAnalyzer } from '@/services/analyzers/SecurityChecker/SQLAnalyzer/SQLAnalyzer';
 import type { SecurityIssue } from '@/types/analysis';
 
 /**
@@ -8,6 +11,9 @@ import type { SecurityIssue } from '@/types/analysis';
  * 整合XSS、SQL注入和内存泄漏检测功能
  */
 export class SecurityChecker {
+  private static  MemoryChecker = new MemoryAnalyzer();
+  private static XssChecker = new XssAnalyzer();
+  private static SQLChecker = new SQLAnalyzer();
   /**
    * 执行完整的安全检测
    * @param code 代码字符串
@@ -15,18 +21,17 @@ export class SecurityChecker {
    */
   static analyze(code: string): SecurityIssue[] {
     const allIssues: SecurityIssue[] = [];
-
     try {
       // XSS检测
-      const xssIssues = XssChecker.analyze(code);
+      const xssIssues = SecurityChecker.XssChecker.analyze(code);
       allIssues.push(...xssIssues);
 
       // SQL注入检测
-      const sqlIssues = SQLInjectionChecker.analyze(code);
+      const sqlIssues = SecurityChecker.SQLChecker.analyze(code);
       allIssues.push(...sqlIssues);
 
       // 内存泄漏检测
-      const memoryIssues = MemoryChecker.analyze(code);
+      const memoryIssues = SecurityChecker.MemoryChecker.analyze(code);
       allIssues.push(...memoryIssues);
 
     } catch (error) {
@@ -80,4 +85,4 @@ export class SecurityChecker {
 }
 
 // 导出各个检测器
-export { XssChecker, SQLInjectionChecker, MemoryChecker };
+export { MemoryAnalyzer, XssAnalyzer, SQLAnalyzer };

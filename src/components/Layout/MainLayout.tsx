@@ -3,8 +3,9 @@ import { useSelector, useDispatch } from "react-redux";
 import type { RootState, AppDispatch } from '@/store/index';
 import { toggleSidebar } from '@/store/slices/uiSlice';
 import { Outlet, Link, useLocation } from "react-router-dom";
-import { routes } from "@/router/index";
+import { navRoutes } from "@/router/index";
 import ToggleTheme from '@/components/Layout/ToggleTheme'
+import UserMenu from '@/components/Layout/UserMenu'
 import '@/components/Layout/MainLayout.css'
 import ToggleSidebar from "@/components/Layout/ToggleSidebar"; 
 
@@ -12,9 +13,9 @@ const MainLayout = () => {
   const location = useLocation();
   const dispatch = useDispatch<AppDispatch>();
   const sidebarCollapsed = useSelector((state: RootState) => state.ui.isSidebarOpen);
-  const navRoutes = routes.find((route) => route.path === "/")?.children || [];
+  // navRoutes 已经从路由配置中导入
 
-  // 判断是否为移动端
+  // 判断是否为移动端，window.matchMedia创建媒体查询对象，判断是否符合(max-width: 900px)
   const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches;
 
   // 菜单点击：移动端时关闭侧边栏
@@ -58,7 +59,10 @@ const MainLayout = () => {
       {/* 顶部导航 */}
       <div className="header-area" >
         <ToggleSidebar />
-        <ToggleTheme />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <UserMenu />
+          <ToggleTheme />
+        </div>
       </div>
       {/* 路由内容出口 */}
       <div className="content-area">

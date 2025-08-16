@@ -1,23 +1,20 @@
 // src/services/analyzers/JavaScriptAnalyzer.ts
 import * as ts from "typescript";
-import type { JSAnalysisResult } from "@/types/analysis";
+import type { JSAnalysisResult, AnalysisError } from "@/types/analysis";
 import { BaseAnalyzer } from './BaseAnalyzer';
 import { TypeScriptAnalyzer } from "./TypeScriptAnalyzer"; // 复用TS分析器基础功能
-import { JavaScriptSyntaxChecker } from './SyntaxChecker/JavaScriptSyntaxChecker';
 import { analyzeCodeSmells } from "@/services/analyzers/CodeSmell/index";
 import { SecurityChecker } from './SecurityChecker';
-// import { ASTTraverser } from './ASTTraverser';
-// import type { NodeVisitor } from './ASTTraverser';
+import { SyntaxChecker } from '@/services/analyzers/SyntaxChecker/JavaScriptSyntaxChecker';
 
 export class JavaScriptAnalyzer extends BaseAnalyzer {
   private tsAnalyzer: TypeScriptAnalyzer;
-  private syntaxChecker: JavaScriptSyntaxChecker;
-  // private astTraverser: ASTTraverser;
+  private syntaxChecker: typeof SyntaxChecker;
 
   constructor() {
     super();
     this.tsAnalyzer = new TypeScriptAnalyzer();
-    this.syntaxChecker = new JavaScriptSyntaxChecker();
+    this.syntaxChecker = SyntaxChecker;
     // this.astTraverser = new ASTTraverser();
   }
 
@@ -98,7 +95,7 @@ export class JavaScriptAnalyzer extends BaseAnalyzer {
   }
 
   /**
-   * 获取JavaScript语法错误（简化版）
+   * 获取JavaScript语法错误（增强版）
    * @param sourceFile 解析后的AST对象
    * @returns 语法错误信息列表
    */
@@ -106,15 +103,19 @@ export class JavaScriptAnalyzer extends BaseAnalyzer {
     try {
       const code = sourceFile.getFullText();
       
-      // 使用专门的语法检测器
-      const syntaxErrors = this.syntaxChecker.checkBasicSyntax(code);
-      const styleIssues = this.syntaxChecker.checkCodeStyle(code);
+      // // 使用专门的语法检测器进行全面检查
+      // const syntaxErrors = this.syntaxChecker.checkSyntax(code);
+      // const styleIssues = this.syntaxChecker.checkStyle(code);
+      // const jsSpecificIssues = this.syntaxChecker.checkJavaScriptSpecificIssues(code);
+
+      const allErrors:AnalysisError[]=[];
+
+      this.syntaxChecker.checkAll(code,(errors)=>{
+        allErrors.push(...errors);
+      })
       
-      const allIssues = [...syntaxErrors, ...styleIssues];
-      
-      return allIssues.map(issue => 
-        `${issue.severity.toUpperCase()}: ${issue.message} (Line ${issue.line}, Col ${issue.column})`
-      );
+      // 使用基类的统一错误格式化方法
+      return this.formatAnalysisErrors(allErrors);
     } catch (error) {
       return [`JavaScript analysis failed: ${error instanceof Error ? error.message : 'Unknown error'}`];
     }

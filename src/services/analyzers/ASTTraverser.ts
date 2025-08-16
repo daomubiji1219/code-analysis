@@ -42,8 +42,8 @@ export class ASTTraverser {
     this.visitNode(sourceFile, visitor);
   }
 
-  /**
-   * 遍历单个节点及其子节点
+  /**  未使用
+   * 遍历单个节点及其子节点  
    * @param node 要遍历的节点
    * @param visitor 节点访问器
    * @param parent 父节点
@@ -52,7 +52,7 @@ export class ASTTraverser {
     this.visitNode(node, visitor, parent);
   }
 
-  // ==================== 上下文管理方法 ====================
+  // ==================== 上下文管理方法 ====================均未使用
 
   /**
    * 获取当前遍历上下文
@@ -83,6 +83,7 @@ export class ASTTraverser {
   private visitNode(node: ts.Node, visitor: NodeVisitor, parent?: ts.Node): void {
     // 检查遍历深度限制
     if (this.context.depth >= this.options.maxDepth!) {
+      console.warn('遍历深度超过最大限制，已停止遍历');
       return;
     }
 
@@ -120,7 +121,7 @@ export class ASTTraverser {
         visitor.leaveNode(node, parent);
       }
     } finally {
-      // 恢复上下文
+      // 恢复上下文，恢复现场
       this.context.depth--;
       this.context.path.pop();
     }
@@ -226,7 +227,7 @@ export class ASTTraverser {
            ts.isTypeParameterDeclaration(node);
   }
 
-  // ==================== 静态工具方法 ====================
+  // ==================== 静态工具方法 ====================后面均未使用
 
   /**
    * 静态工具方法：创建简单的函数访问器

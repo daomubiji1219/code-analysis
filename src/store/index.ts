@@ -2,11 +2,13 @@
 import { configureStore } from '@reduxjs/toolkit';
 import uiReducer from '@/store/slices/uiSlice';
 import editorReducer from './slices/editorSlice';
+import authReducer from './slices/authSlice';
 
 export const store = configureStore({
   reducer: {
     ui: uiReducer,
     editor: editorReducer,
+    auth: authReducer,
   },
 });
 

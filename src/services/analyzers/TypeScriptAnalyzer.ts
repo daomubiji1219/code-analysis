@@ -1,7 +1,7 @@
 import * as ts from "typescript";
-import type { ComplexityReport, FunctionInfo, TSAnalysisResult } from "@/types/analysis";
+import type { ComplexityReport, FunctionInfo, TSAnalysisResult,AnalysisError } from "@/types/analysis";
 import { BaseAnalyzer } from './BaseAnalyzer';
-import { TypeScriptSyntaxChecker } from './SyntaxChecker/TypeScriptSyntaxChecker';
+import { SyntaxChecker } from './SyntaxChecker/TypeScriptSyntaxChecker';
 import { ASTTraverser } from './ASTTraverser';
 import type { NodeVisitor } from "@/types/traverse";
 import { extractFunctions } from "@/utils/analyzers/extractFunctionInfo";
@@ -11,12 +11,12 @@ import { SecurityChecker } from './SecurityChecker';
 //源文件，语法错误，遍历节点，复杂度分析
 
 export class TypeScriptAnalyzer extends BaseAnalyzer {
-  private syntaxChecker: TypeScriptSyntaxChecker;
+  private syntaxChecker=SyntaxChecker;
   private astTraverser: ASTTraverser;
 
   constructor() {
     super();
-    this.syntaxChecker = new TypeScriptSyntaxChecker();
+    this.syntaxChecker = SyntaxChecker;
     this.astTraverser = new ASTTraverser();
   }
 
@@ -60,54 +60,46 @@ export class TypeScriptAnalyzer extends BaseAnalyzer {
    * @returns 复杂度分析报告
    */
   analyzeComplexity(sourceFile: ts.SourceFile): ComplexityReport {
-    let cyclomaticComplexity = 1; // 圈复杂度初始值为1
-    let cognitiveComplexity = 0; // 认知复杂度初始值为0
+    // 提取所有函数信息（已包含各自的复杂度计算）
     const functions: FunctionInfo[] = extractFunctions(sourceFile);
     
-    //visitor对象包含普通节点处理，函数节点处理，方法节点处理
+    // 计算整体复杂度
+    let cyclomaticComplexity = 1; // 基础复杂度
+    let cognitiveComplexity = 0;
+    
+    // 统计函数复杂度
+    functions.forEach(func => {
+      cyclomaticComplexity += func.cyclomaticComplexity;
+      cognitiveComplexity += func.cognitiveComplexity;
+    });
+    
+    // 遍历全局作用域的复杂度节点
     const visitor: NodeVisitor = {
       visitNode: (node) => {
-        // 计算圈复杂度
-        if (this.isComplexityNode(node)) {
+        // 只计算全局作用域的复杂度（函数外部）
+        if (!this.isInsideFunction(node) && this.isComplexityNode(node)) {
           cyclomaticComplexity++;
+          cognitiveComplexity++;
         }
-
-        // 计算认知复杂度（简化版）
-        if (ts.isIfStatement(node) || ts.isSwitchStatement(node)) {
-          cognitiveComplexity += 1;
-        }
-        // 检查是否为嵌套的条件语句
-        if (ts.isIfStatement(node) && ts.isIfStatement(node.thenStatement)) {
-          // 假设已实现嵌套条件判断
-          cognitiveComplexity += 1;
-        }
-      },
-      
-    //   visitFunctionDeclaration: (node) => {
-    //     const funcInfo = extractFunctions(node);
-    //     // 为函数单独计算圈复杂度（简化版）
-    //     funcInfo.cyclomaticComplexity = this.calculateFunctionComplexity(node);
-    //     functions.push(funcInfo);
-    //   },
-      
-    //   visitMethodDeclaration: (node) => {
-    //     const funcInfo = extractFunctions(node);
-    //     // 为函数单独计算圈复杂度（简化版）
-    //     funcInfo.cyclomaticComplexity = this.calculateFunctionComplexity(node);
-    //     functions.push(funcInfo);
-    //   }
+      }
     };
-
-    // 使用ASTTraverser进行遍历
+    
     this.astTraverser.traverse(sourceFile, visitor);
-
+    
+    // 计算代码行数
+    const sourceText = sourceFile.getFullText();
+    const linesOfCode = sourceText.split('\n').filter(line => 
+      line.trim() && !line.trim().startsWith('//')
+    ).length;
+    
     return {
       cyclomaticComplexity,
       cognitiveComplexity,
       functions,
       maintainabilityIndex: this.calculateMaintainabilityIndex(
         cyclomaticComplexity,
-        functions.length
+        functions.length,
+        linesOfCode
       ),
       codeSmells: []
     };
@@ -131,22 +123,21 @@ export class TypeScriptAnalyzer extends BaseAnalyzer {
   /**
    * 检查代码是否存在语法错误
    * @param code 待检查的TypeScript代码
+   * @param fileName 文件名（可选），用于正确检测JSX/TSX语法
    * @returns 语法错误信息列表
    */
-  getSyntaxErrors(code: string): string[] {
-    // 使用专门的语法检查器
-    const basicSyntaxErrors = this.syntaxChecker.checkBasicSyntax(code);
-    const codeStyleIssues = this.syntaxChecker.checkCodeStyle(code);
-    const typeIssues = this.syntaxChecker.checkTypeIssues(code);
-    
-    // 合并所有错误并转换为字符串格式
-    const allErrors = [...basicSyntaxErrors, ...codeStyleIssues, ...typeIssues];
-    
-    return allErrors.map(error => {
-      const severityPrefix = error.severity === 'error' ? 'Error' : 
-                            error.severity === 'warning' ? 'Warning' : 'Info';
-      return `${severityPrefix} (Line ${error.line}, Col ${error.column}): ${error.message}`;
-    });
+  getSyntaxErrors(code: string, fileName?: string): string[] {
+    try {
+      // 使用专门的语法检查器进行全面检查
+      const totalErrors: AnalysisError[] = [];
+      this.syntaxChecker.checkAll(code, (err) => {
+        totalErrors.push(...err);
+      }, fileName);
+      // 使用基类的统一错误格式化方法
+      return this.formatAnalysisErrors(totalErrors);
+    } catch (error) {
+      return [`TypeScript analysis failed: ${error instanceof Error ? error.message : 'Unknown error'}`];
+    }
   }
 
   /**
@@ -233,23 +224,46 @@ export class TypeScriptAnalyzer extends BaseAnalyzer {
   // }
 
   /**
-   * 计算可维护性指数（简化版）
+   * 判断节点是否在函数内部
+   * @param node AST节点
+   * @returns 是否在函数内部
+   */
+  private isInsideFunction(node: ts.Node): boolean {
+    let parent = node.parent;
+    while (parent) {
+      if (ts.isFunctionDeclaration(parent) ||
+          ts.isMethodDeclaration(parent) ||
+          ts.isFunctionExpression(parent) ||
+          ts.isArrowFunction(parent)) {
+        return true;
+      }
+      parent = parent.parent;
+    }
+    return false;
+  }
+
+
+
+  /**
+   * 计算可维护性指数
    * @param cyclomaticComplexity 圈复杂度
    * @param functionCount 函数数量
+   * @param linesOfCode 代码行数
    * @returns 可维护性指数（0-100）
    */
   private calculateMaintainabilityIndex(
     cyclomaticComplexity: number,
-    functionCount: number
+    functionCount: number,
+    linesOfCode: number
   ): number {
-    // 简化公式：圈复杂度和函数数量越低，可维护性越高
     const base = 100;
     const complexityPenalty = cyclomaticComplexity * 2;
-    const functionPenalty = functionCount * 1.5;
-    const index = Math.max(
-      0,
-      Math.min(100, base - complexityPenalty - functionPenalty)
-    );
+    const functionPenalty = functionCount > 10 ? (functionCount - 10) * 1.5 : 0;
+    const locPenalty = linesOfCode > 300 ? (linesOfCode - 300) * 0.05 : 0;
+    
+    const totalPenalty = complexityPenalty + functionPenalty + locPenalty;
+    const index = Math.max(0, Math.min(100, base - totalPenalty));
+    
     return Math.round(index);
   }
 

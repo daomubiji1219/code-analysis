@@ -56,7 +56,7 @@ export interface AISuggestion {
 
 export class AIService {
   private apiKey: string | null = 'sk-76505256423a47af86c96269ead40c03';
-  private apiEndpoint = 'http://localhost:4000/api/deepseek';
+  private apiEndpoint = 'http://localhost:3000/api/deepseek';
   private model = 'deepseek-chat'; // 默认使用DeepSeek模型
   private readonly timeout = 60000; // 60秒超时
 

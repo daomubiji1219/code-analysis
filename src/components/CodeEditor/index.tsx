@@ -8,7 +8,8 @@ import './CodeEditor.css';
 const CodeEditor: React.FC<CodeEditorProps> = ({
   value,
   language,
-  onChange
+  onChange,
+  height = "600px"
 }) => {
   // 4. 从Redux获取主题状态（暗黑/明亮模式）
   const theme = useSelector((state: RootState) => state.ui.theme); // 假设Redux中ui.theme存储主题状态
@@ -35,7 +36,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
     <div className="code-editor-container">
       <div className="editor-wrapper">
         <Editor
-          height="600px"
+          height={height}
           language={language}
           value={value}
           theme={theme === 'Dark' ? 'vs-dark' : 'vs'}

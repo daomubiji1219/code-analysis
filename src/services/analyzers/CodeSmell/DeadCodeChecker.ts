@@ -21,6 +21,8 @@ function detectDeadCode(code: string): CodeSmell[] {
     const declarations = new Map<string, { line: number; type: string; node: ts.Node }>();
     // 收集所有使用的标识符
     const usages = new Set<string>();
+    // 收集所有导出的标识符
+    const exports = new Set<string>();
 
     // 遍历AST收集声明和使用情况
     function visit(node: ts.Node) {
@@ -57,6 +59,28 @@ function detectDeadCode(code: string): CodeSmell[] {
         }
       }
       
+      // 收集导出声明
+      if (ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause)) {
+        node.exportClause.elements.forEach(element => {
+          const name = element.name.text;
+          exports.add(name);
+        });
+      }
+      
+      // 收集导出的函数和变量声明
+      if (ts.isFunctionDeclaration(node) && node.modifiers && 
+          node.modifiers.some((mod: ts.ModifierLike) => mod.kind === ts.SyntaxKind.ExportKeyword) && 
+          node.name) {
+        exports.add(node.name.text);
+      } else if (ts.isVariableStatement(node) && node.modifiers && 
+                 node.modifiers.some((mod: ts.ModifierLike) => mod.kind === ts.SyntaxKind.ExportKeyword)) {
+        node.declarationList.declarations.forEach(decl => {
+          if (decl.name && ts.isIdentifier(decl.name)) {
+            exports.add(decl.name.text);
+          }
+        });
+      }
+      
       // 收集标识符使用
       if (ts.isIdentifier(node)) {
         // 排除声明位置的标识符
@@ -76,7 +100,7 @@ function detectDeadCode(code: string): CodeSmell[] {
 
     // 检查未使用的声明
     declarations.forEach((declaration, name) => {
-      if (!usages.has(name)) {
+      if (!usages.has(name) && !exports.has(name)) {
         // 排除一些特殊情况
         if (name.startsWith('_') || // 约定的未使用变量前缀
             name === 'React' || // React导入可能未直接使用

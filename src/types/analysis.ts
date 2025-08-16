@@ -84,16 +84,18 @@ export interface JSAnalysisResult extends ComplexityReport {
   moduleType: 'commonjs' | 'esm' | 'script'; // 模块类型
   errors: string[];
   security: SecurityIssue[];
+  wasmUsed?: boolean; // 是否使用了WebAssembly
   // ai?: AIAnalysisResult; // 可选的AI分析结果
 }
 
 export interface TSAnalysisResult extends ComplexityReport {
   errors: string[];
   security: SecurityIssue[];
+  wasmUsed?: boolean; // 是否使用了WebAssembly
   // ai?: AIAnalysisResult; // 可选的AI分析结果
 }
 
-export type SupportedLanguage = 'typescript' | 'javascript';
+export type SupportedLanguage = 'typescript' | 'javascript' | 'typescriptreact' | 'javascriptreact';
 
 export interface ISyntaxAnalyzer {
   line: number;

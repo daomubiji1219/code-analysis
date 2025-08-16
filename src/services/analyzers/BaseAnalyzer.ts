@@ -1,4 +1,4 @@
-import type { FunctionInfo} from '@/types/analysis';
+import type { FunctionInfo, AnalysisError } from '@/types/analysis';
 import type { JSAnalysisResult, TSAnalysisResult } from '@/types/analysis';
 
 
@@ -66,4 +66,29 @@ export abstract class BaseAnalyzer {
   //     timestamp: Date.now()
   //   };
   // }
+
+  // ==================== 通用工具方法 ====================
+
+  /**
+   * 统一的错误格式化方法
+   * @param errors 分析错误数组
+   * @returns 格式化后的错误字符串数组
+   */
+  protected formatAnalysisErrors(errors: AnalysisError[]): string[] {
+    return errors.map(error => {
+      const severityPrefix = error.severity === 'error' ? 'ERROR' : 
+                            error.severity === 'warning' ? 'WARNING' : 'INFO';
+      return `${severityPrefix}: ${error.message} (Line ${error.line}, Col ${error.column})`;
+    });
+  }
+
+  /**
+   * 合并多个错误数组并格式化
+   * @param errorArrays 多个错误数组
+   * @returns 格式化后的错误字符串数组
+   */
+  protected combineAndFormatErrors(...errorArrays: AnalysisError[][]): string[] {
+    const allErrors = errorArrays.flat();
+    return this.formatAnalysisErrors(allErrors);
+  }
 }
