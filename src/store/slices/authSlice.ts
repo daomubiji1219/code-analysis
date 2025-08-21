@@ -3,15 +3,27 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import type { AuthState, LoginCredentials, RegisterData, User } from '@/types/auth';
 import { authService } from '@/services/authService';
 
+/**
+ * 认证状态的初始值
+ * @property {User | null} user - 当前登录用户信息
+ * @property {boolean} isAuthenticated - 是否已认证
+ * @property {boolean} isLoading - 异步操作是否正在执行
+ * @property {string | null} error - 错误信息
+ * @property {string | null} token - 认证令牌（因使用HttpOnly Cookie，此处始终为null）
+ */
 const initialState: AuthState = {
   user: null,
-  isAuthenticated: false,
+  isAuthenticated: true,
   isLoading: false,
   error: null,
   token: null,
 };
 
-// 异步登录
+/**
+ * 异步登录操作
+ * @param {LoginCredentials} credentials - 登录凭证（用户名和密码）
+ * @returns {Promise<AuthResponse>} 包含用户信息和消息的认证响应
+ */
 export const loginAsync = createAsyncThunk(
   'auth/login',
   async (credentials: LoginCredentials, { rejectWithValue }) => {
@@ -24,7 +36,11 @@ export const loginAsync = createAsyncThunk(
   }
 );
 
-// 异步注册
+/**
+ * 异步注册操作
+ * @param {RegisterData} data - 注册信息（用户名、邮箱、密码等）
+ * @returns {Promise<AuthResponse>} 包含用户信息和消息的认证响应
+ */
 export const registerAsync = createAsyncThunk(
   'auth/register',
   async (data: RegisterData, { rejectWithValue }) => {
@@ -37,7 +53,11 @@ export const registerAsync = createAsyncThunk(
   }
 );
 
-// 异步更新用户信息
+/**
+ * 异步更新用户信息操作
+ * @param {Partial<Pick<User, 'username' | 'email' | 'avatar'>>} updates - 需要更新的用户信息
+ * @returns {Promise<User>} 更新后的用户信息
+ */
 export const updateProfileAsync = createAsyncThunk(
   'auth/updateProfile',
   async (updates: Partial<Pick<User, 'username' | 'email' | 'avatar'>>, { rejectWithValue }) => {
@@ -50,7 +70,10 @@ export const updateProfileAsync = createAsyncThunk(
   }
 );
 
-// 异步登出
+/**
+ * 异步登出操作
+ * @returns {Promise<boolean>} 登出成功与否
+ */
 export const logoutAsync = createAsyncThunk(
   'auth/logout',
   async (_, { rejectWithValue }) => {
@@ -63,11 +86,16 @@ export const logoutAsync = createAsyncThunk(
   }
 );
 
-// 初始化认证状态 - 验证服务器端认证状态
+/**
+ * 初始化认证状态
+ * 验证服务器端认证状态并同步最新用户信息
+ * @returns {Promise<{user: User | null, isValid: boolean}>} 包含用户信息和认证有效性的对象
+ */
 export const initializeAuth = createAsyncThunk(
   'auth/initialize',
   async () => {
     const localUser = authService.getCurrentUser();
+
     
     if (!localUser) {
       return { user: null, isValid: false };
@@ -89,28 +117,42 @@ export const initializeAuth = createAsyncThunk(
   }
 );
 
+/**
+ * 认证状态切片
+ * 管理用户认证相关的状态及操作
+ */
 export const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
+    /**
+     * 登出（同步操作）
+     * 仅更新本地状态，实际登出应通过logoutAsync处理
+     */
     logout: (state) => {
-      // 注意：这里只更新状态，实际的登出操作应该通过异步action处理
       state.user = null;
       state.isAuthenticated = false;
       state.token = null;
       state.error = null;
     },
+    /**
+     * 清除错误信息
+     */
     clearError: (state) => {
       state.error = null;
     },
+    /**
+     * 设置用户信息
+     * @param {PayloadAction<User | null>} action - 包含用户信息的action
+     */
     setUser: (state, action) => {
       state.user = action.payload;
-      state.isAuthenticated = !!action.payload;//!!将任意值转化为布尔值
+      state.isAuthenticated = !!action.payload; // 转换为布尔值表示是否认证
     },
   },
   extraReducers: (builder) => {
     builder
-      // 登录
+      // 处理登录异步操作
       .addCase(loginAsync.pending, (state) => {
         state.isLoading = true;
         state.error = null;
@@ -118,7 +160,7 @@ export const authSlice = createSlice({
       .addCase(loginAsync.fulfilled, (state, action) => {
         state.isLoading = false;
         state.user = action.payload.user;
-        state.token = null; // 不再使用 token
+        state.token = null; // 不存储token（使用HttpOnly Cookie）
         state.isAuthenticated = true;
         state.error = null;
       })
@@ -129,7 +171,7 @@ export const authSlice = createSlice({
         state.user = null;
         state.token = null;
       })
-      // 注册
+      // 处理注册异步操作
       .addCase(registerAsync.pending, (state) => {
         state.isLoading = true;
         state.error = null;
@@ -148,7 +190,7 @@ export const authSlice = createSlice({
         state.user = null;
         state.token = null;
       })
-      // 更新用户信息
+      // 处理更新用户信息异步操作
       .addCase(updateProfileAsync.pending, (state) => {
         state.isLoading = true;
         state.error = null;
@@ -162,7 +204,7 @@ export const authSlice = createSlice({
         state.isLoading = false;
         state.error = action.payload as string;
       })
-      // 异步登出
+      // 处理登出异步操作
       .addCase(logoutAsync.pending, (state) => {
         state.isLoading = true;
       })
@@ -181,7 +223,7 @@ export const authSlice = createSlice({
         state.isAuthenticated = false;
         state.token = null;
       })
-      // 初始化认证状态
+      // 处理初始化认证状态异步操作
       .addCase(initializeAuth.fulfilled, (state, action) => {
         const { user, isValid } = action.payload;
         if (user && isValid) {

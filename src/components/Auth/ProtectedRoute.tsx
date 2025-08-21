@@ -21,6 +21,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   const location = useLocation();
   const { isAuthenticated, user, isLoading } = useSelector((state: RootState) => state.auth);
 
+
   // 如果正在加载认证状态，显示加载器
   if (isLoading) {
     return (
@@ -58,7 +59,6 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
       />
     );
   }
-
   // 如果不需要认证或用户已认证且角色匹配，渲染子组件
   return <>{children}</>;
 };

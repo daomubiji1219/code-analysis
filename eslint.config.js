@@ -19,5 +19,9 @@ export default tseslint.config([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    parserOptions: {
+      tsconfigRootDir: import.meta.dirname,
+      project: ['./tsconfig.app.json', './tsconfig.node.json'],
+    },
   },
 ])

@@ -1,7 +1,6 @@
-import { useState } from 'react';
-import { Button, Upload, message, Tooltip } from 'antd';
-import { Upload as UploadOutlined} from 'lucide-react';
-import type { UploadProps } from 'antd';
+import { useState } from "react";
+import { FileUploader as FlexiFileUploader } from "@daomu/flexi-ui/src/compoents/FileUploader/FileUploader.tsx";
+import type { UploadFile } from "@daomu/flexi-ui/src/compoents/FileUploader/FileUploader.tsx";
 
 interface FileUploaderProps {
   onFileLoaded: (content: string, language: string) => void;
@@ -9,63 +8,38 @@ interface FileUploaderProps {
 
 // 支持的文件类型映射
 const FILE_EXTENSIONS: Record<string, string> = {
-  '.ts': 'typescript',
-  '.tsx': 'typescriptreact',
-  '.js': 'javascript',
-  '.jsx': 'javascriptreact',
-  '.html': 'html',
-  '.css': 'css',
+  ".ts": "typescript",
+  ".tsx": "typescriptreact",
+  ".js": "javascript",
+  ".jsx": "javascriptreact",
+  ".html": "html",
+  ".css": "css",
+};
+
+// 简单的消息提示函数，替代antd的message
+const showMessage = {
+  error: (msg: string) => {
+    console.error(msg);
+    alert(`错误: ${msg}`);
+  },
+  success: (msg: string) => {
+    console.log(msg);
+    // 可以使用更优雅的提示方式，这里简化处理
+  }
 };
 
 export const FileUploader: React.FC<FileUploaderProps> = ({ onFileLoaded }) => {
   const [loading, setLoading] = useState(false);
-
-  const handleFileUpload: UploadProps['beforeUpload'] = async (file) => {
-    // 验证文件大小（最大5MB）
-    if (file.size > 5 * 1024 * 1024) {
-      message.error('文件大小不能超过5MB');
-      return false;
-    }
-
-    // 验证文件类型
-    const fileExtension = file.name.substring(file.name.lastIndexOf('.'));
-    const supportedLanguages = Object.keys(FILE_EXTENSIONS);
-    
-    if (!supportedLanguages.includes(fileExtension)) {
-      message.error(`不支持的文件类型，支持类型: ${supportedLanguages.join(', ')}`);
-      return false;
-    }
-
-    setLoading(true);
-    
-    try {
-      // 读取文件内容
-      const content = await readFileContent(file);
-      const language = FILE_EXTENSIONS[fileExtension];
-      
-      // 将内容传递给编辑器
-      onFileLoaded(content, language);  //子传父
-      message.success(`文件 ${file.name} 导入成功`);
-    } catch (error) {
-      message.error('文件读取失败，请重试');
-      console.error('File read error:', error);
-    } finally {
-      setLoading(false);
-    }
-
-    // 阻止自动上传
-    return false;
-  };
 
   // 读取文件内容方法
   const readFileContent = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = (e) => {
-        if (typeof e.target?.result === 'string') {
+        if (typeof e.target?.result === "string") {
           resolve(e.target.result);
         } else {
-          reject(new Error('无法读取文件内容'));
+          reject(new Error("无法读取文件内容"));
         }
       };
       reader.onerror = () => reject(reader.error);
@@ -73,22 +47,89 @@ export const FileUploader: React.FC<FileUploaderProps> = ({ onFileLoaded }) => {
     });
   };
 
+  // 适配beforeUpload逻辑
+  const handleBeforeUpload = async (file: File): Promise<boolean> => {
+    // 验证文件大小（最大5MB）
+    if (file.size > 5 * 1024 * 1024) {
+      showMessage.error("文件大小不能超过5MB");
+      return false;
+    }
+
+    // 验证文件类型
+    const fileExtension = file.name.substring(file.name.lastIndexOf("."));
+    const supportedLanguages = Object.keys(FILE_EXTENSIONS);
+
+    if (!supportedLanguages.includes(fileExtension)) {
+      showMessage.error(
+        `不支持的文件类型，支持类型: ${supportedLanguages.join(", ")}`
+      );
+      return false;
+    }
+
+    return true;
+  };
+
+  // 处理文件上传成功
+  const handleSuccess = async (uploadFile: UploadFile) => {
+    setLoading(true);
+    
+    try {
+      // 读取文件内容
+      const content = await readFileContent(uploadFile.file);
+      const fileExtension = uploadFile.name.substring(uploadFile.name.lastIndexOf("."));
+      const language = FILE_EXTENSIONS[fileExtension];
+
+      // 将内容传递给编辑器
+      onFileLoaded(content, language);
+      showMessage.success(`文件 ${uploadFile.name} 导入成功`);
+    } catch (error) {
+      showMessage.error("文件读取失败，请重试");
+      console.error("File read error:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 处理上传错误
+  const handleError = (uploadFile: UploadFile, error: Error) => {
+    showMessage.error(`文件 ${uploadFile.name} 上传失败: ${error.message}`);
+    setLoading(false);
+  };
+
+  // 处理上传进度
+  const handleProgress = (uploadFile: UploadFile, progress: number) => {
+    // 可以在这里添加进度显示逻辑
+    console.log(`文件 ${uploadFile.name} 上传进度: ${progress}%`);
+  };
+
   return (
-    <Upload
-      name="code-file"
-      beforeUpload={handleFileUpload}
-      showUploadList={false}
-    >
-      <Tooltip title="上传代码文件 (.ts, .js等)">
-        <Button 
-          type="default" 
-          icon={<UploadOutlined />} 
-          loading={loading}
-          style={{ marginBottom: 16 }}
-        >
-          上传文件
-        </Button>
-      </Tooltip>
-    </Upload>
+    <div style={{ marginBottom: 16 }}>
+      <FlexiFileUploader
+        action="#" // 由于我们只需要读取文件内容，不需要真正上传到服务器
+        urls={{
+          check: "http://localhost:3000/upload/check",
+          chunk: "http://localhost:3000/upload/chunk",
+          merge: "http://localhost:3000/upload/merge"
+        }}
+
+        multiple={false} // 代码编辑器通常一次只处理一个文件
+        accept=".ts,.tsx,.js,.jsx,.html,.css" // 限制为支持的代码文件类型
+        maxSize={5 * 1024 * 1024} // 5MB限制
+        maxConcurrent={3} // 最大并发3个文件
+        beforeUpload={handleBeforeUpload}
+        onSuccess={handleSuccess}
+        onError={handleError}
+        onProgress={handleProgress}
+      />
+      {loading && (
+        <div style={{ 
+          marginTop: 8, 
+          color: '#1890ff',
+          fontSize: '14px'
+        }}>
+          正在处理文件...
+        </div>
+      )}
+    </div>
   );
 };

@@ -46,7 +46,7 @@ export class ParserService {
     let result: TSAnalysisResult | JSAnalysisResult;
     
     // 如果代码较大，使用Worker线程
-    if (code.length > 10000) {
+    if (code.length > 1000) {
       result = await this.parseCodeInWorker(code, detectedLanguage, filename);
     } else {
       // 对于小型代码，直接在主线程处理

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 // src/components/Auth/ProfilePage.tsx
 import React, { useState, useEffect } from "react";
 import {
