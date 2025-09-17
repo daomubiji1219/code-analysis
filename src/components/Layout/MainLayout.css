@@ -185,6 +185,7 @@
   color: #e5e7eb; /* 浅色文本 */
 }
 
+
 /* 响应式样式：平板及以下设备（最大宽度900px） */
 @media (max-width: 900px) {
   .main-layout-grid {

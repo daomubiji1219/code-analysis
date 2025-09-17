@@ -2,74 +2,11 @@ import { BaseAnalyzer } from './BaseAnalyzer';
 import { TypeScriptAnalyzer } from './TypeScriptAnalyzer';
 import { JavaScriptAnalyzer } from './JavaScriptAnalyzer';
 import type { SupportedLanguage } from '@/types/analysis';
-// import type { ISyntaxAnalyzer, ISecurityAnalyzer, IQualityAnalyzer } from '@/types/analysis';
-
-// export abstract class AbstractAnalyzerFactory{
-//   abstract createSyntaxAnalyzer():ISyntaxAnalyzer;
-//   abstract createSecurityAnalyzer():ISecurityAnalyzer;
-//   abstract createQualityAnalyzer():IQualityAnalyzer;
-// }
-
-// class TypeScriptAnalyzerFactory extends AbstractAnalyzerFactory{
-//   createSyntaxAnalyzer(): ISyntaxAnalyzer {
-//     return new TypeScriptSyntaxAnalyzer();
-//   }
-//   createSecurityAnalyzer(): ISecurityAnalyzer {
-//     return new TypeScriptSecurityAnalyzer();
-//   }
-//   createQualityAnalyzer(): IQualityAnalyzer {
-//     return new TypeScriptQualityAnalyzer();
-//   }
-// }
-
-// class JavaScriptAnalyzerFactory extends AbstractAnalyzerFactory{
-//   createSyntaxAnalyzer(): ISyntaxAnalyzer {
-//     return new JsSyntaxAnalyzer();
-//   }
-//   createSecurityAnalyzer(): ISecurityAnalyzer {
-//     return new JsSecurityAnalyzer();
-//   }
-//   createQualityAnalyzer(): IQualityAnalyzer {
-//     return new JsQualityAnalyzer();
-//   }
-// }
-
-// class AnalyzerFactorRegistry{
-//   private static instance:AnalyzerFactorRegistry;
-//   private factories=new Map<string,AbstractAnalyzerFactory>()
-
-//   private constructor(){}
-
-//   static getInstance(){
-//     if(!this.instance){
-//       this.instance=new AnalyzerFactorRegistry();
-//     }
-//     return this.instance;
-//   }
-
-//   registerFactory(language:string,factory:AbstractAnalyzerFactory){
-//     this.factories.set(language,factory);
-//   }
-
-//   getFactory(language:string){
-//     const factory=this.factories.get(language);
-//     if(!factory){
-//       throw new Error(`No factory registered for language ${language}`);
-//     }
-//     return factory
-//   }
-// }
-
-
-
-
-
-
 
 
 
 export class AnalyzerFactory {
-  private static analyzers = new Map<SupportedLanguage, BaseAnalyzer>();
+  private static analyzers = new Map<SupportedLanguage, BaseAnalyzer>();//哈希容器存储解析器
   private static extensionMap = new Map<string, SupportedLanguage>();
 
   static {
@@ -90,7 +27,7 @@ export class AnalyzerFactory {
   /**
    * 根据语言获取分析器
    */
-  static getAnalyzer(language: SupportedLanguage): BaseAnalyzer {
+  static getAnalyzer(language: SupportedLanguage): BaseAnalyzer {//单例模式：在哈希容器获取解析器，如果不存在则创建
     const analyzer = this.analyzers.get(language);
     if (!analyzer) {
       throw new Error(`Unsupported language: ${language}`);
@@ -131,7 +68,7 @@ export class AnalyzerFactory {
   /**
    * 根据代码内容自动检测语言
    */
-  static detectLanguage(code: string, filename?: string): SupportedLanguage {
+  static detectLanguage(code: string, filename?: string): SupportedLanguage {//检测依据：文件扩展名和语法特征
     // 优先根据文件名检测
     if (filename) {
       try {

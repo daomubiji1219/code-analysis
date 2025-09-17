@@ -1,0 +1,166 @@
+双 Token 无感登录改造-执行方案（前端详解版）
+
+一、目标与收益
+- 目标：将单 Token（auth_token）改造成「短期 Access Token + 长期 Refresh Token」双 Token 机制，并保持“无感登录”。
+- 收益：
+  - 安全性：泄露面和损失范围更小（AT 短期，RT 可吊销与旋转）。
+  - 体验：AT 过期时使用 RT 无感续期；失败才要求用户重新登录。
+  - 可控：可按设备/会话精确吊销，具备复用攻击检测能力。
+
+二、前后端协议约定（统一标准）
+1) Cookie 名称与属性
+- access_token：HttpOnly、SameSite=Lax、Path=/、Secure（生产环境）。有效期短（默认 15 分钟）。
+- refresh_token：HttpOnly、SameSite=Lax、Path=/、Secure（生产环境）。有效期长（默认 7~30 天）。
+- 前端只依赖 Cookie，永不从响应体读取 Token 文本。
+
+2) API 约定
+- 登录：POST /api/auth/login
+- 刷新：POST /api/auth/refresh（仅从 Cookie 读 RT）
+- 退出：POST /api/auth/logout
+- 用户信息：GET /api/auth/me
+- 无感校验：GET /api/auth/check
+
+3) 错误码约定（用于前端拦截器判定分支）
+- 401 + code=TOKEN_EXPIRED：AT 过期，可触发刷新流程。
+- 401 + code=TOKEN_INVALID：AT 非法/伪造/损坏，直接跳转登录。
+- 401 + code=REFRESH_INVALID：RT 刷新失败（过期、吊销、复用等），需要登录。
+- 429：刷新限频，短暂退避重试或提示稍后再试。
+
+三、前端改造详解（重点）
+说明：结合现有目录结构（已存在 src/services/authService.ts 与 src/utils/api.ts），以下给出可直接落地的实现步骤和关键代码骨架。
+
+A. Axios 实例化与基础配置（src/utils/api.ts）
+- 统一创建 axios 实例，并启用 withCredentials。
+- 全局超时与基础错误处理。
+- 基础重试策略（可选）。
+核心点：
+- baseURL 指向后端（同域部署可省略）。
+- withCredentials=true 以携带 HttpOnly Cookie。
+
+B. 401 拦截与无感刷新（拦截器）
+- 当响应为 401 且 code=TOKEN_EXPIRED：
+  1) 进入刷新流程（POST /api/auth/refresh）。
+  2) 刷新成功：重放原请求；刷新失败：跳转登录页。
+- 并发控制：确保同一时刻只发起一次刷新请求，其他失败请求进入队列，等待刷新结果后再继续或失败。
+- 防止无限刷新：若刷新接口本身返回 401/REFRESH_INVALID，则直接退出登录流程，绝不递归触发。
+
+C. 刷新队列设计（关键）
+- 使用一个 refreshPromise（或 refreshLock）保存正在进行的刷新请求。
+- 所有等待重放的请求通过一个队列（数组）缓存 resolve/reject。
+- 刷新成功：依次重放队列；刷新失败：依次 reject 并触发登出。
+
+D. 启动阶段的无感登录校验（App 启动）
+- 在应用初始化时（如 App.tsx 或根布局组件）：
+  - 调用 GET /api/auth/check。
+  - 成功则将用户信息写入全局状态（store/slices）。
+  - 失败（401）则保持未登录态。
+- UI 层展示一个启动中的占位（Skeleton/Spinner），直到首轮校验结束。
+
+E. 路由守卫（src/router/index.tsx）
+- 对需要登录的路由使用 PrivateRoute 组件包装：
+  - 若全局状态 isAuth=true：渲染目标页；
+  - 否则：重定向到登录页。
+- 注意：首轮校验未完成时（isBootstrapping=true），先渲染占位，避免闪屏与误跳转。
+
+F. 登录与登出流程（src/services/authService.ts）
+- 登录：POST /api/auth/login（后端设置 Cookie）→ 再拉取 /api/auth/me → 写入全局状态 → 跳转回来源页。
+- 登出：POST /api/auth/logout（后端清除 RT 并建议清除 AT）→ 本地清空状态 → 跳转登录页。
+- 无需在前端持久化 Token，全部依赖 Cookie。
+
+G. 多标签页同步（可选但推荐）
+- 使用 localStorage 或 BroadcastChannel 同步登出事件：
+  - 登出时写 localStorage.setItem('auth:logout', Date.now().toString())；
+  - 其他标签页监听 storage 事件，检测到变更后执行本地登出逻辑。
+
+H. 失败与重试策略
+- 刷新接口失败：立即登出（避免死循环）。
+- 普通接口网络错误：可按需退避重试（如最多 1~2 次，指数退避）。
+- 429 刷新限频：展示温和提示，短暂延迟后允许用户点击重试登录。
+
+I. 与现有项目结构的映射与落地点
+- src/utils/api.ts：统一 axios 实例、拦截器、刷新队列。
+- src/services/authService.ts：封装 login、logout、check、me、refresh（refresh 只被拦截器内部调用）。
+- src/store/slices：若已有用户 slice，增加 setUser、clearUser、setBootstrapped 等 action；若没有，新建最小化 slice。
+- src/router/index.tsx：为受保护路由添加 PrivateRoute 守卫。
+- src/components/Auth（若有登录页面）：采用 authService.login，成功后跳转与状态更新。
+
+J. 关键代码骨架（示意，便于快速复制实现）
+1) 刷新队列与拦截器要点（逻辑草图）：
+- 维护 isRefreshing:boolean、refreshPromise:Promise<void>|null、pendingQueue:Array<{resolve,reject,config}>。
+- 响应 401 且 code=TOKEN_EXPIRED → if (!isRefreshing) 触发刷新并设置 isRefreshing=true；否则将当前请求加入队列。
+- 刷新成功 → 重放所有 pending；刷新失败 → 逐个 reject 并触发登出。
+- 拦截器必须避免对 /api/auth/refresh 再触发刷新，需通过白名单或条件跳过。
+
+2) App 启动校验（逻辑草图）：
+- useEffect(() => { authService.check().then(setUser).catch(()=>null).finally(()=>setBootstrapped(true)) }, [])。
+- UI：bootstrapped=false 时显示 Loading；true 后再渲染 Router。
+
+四、后端最小实现要求（函数满足即可，保持简洁）
+A. 路由与行为
+- POST /api/auth/login：校验账号 → 签发 AT（15m）与 RT（7d），以 HttpOnly Cookie 写入；返回用户概要信息（不返回 token 字符串）。
+- POST /api/auth/refresh：读取 RT（Cookie），验证签名与有效性 → 旋转 RT：
+  - 旧 RT 置 revoked；
+  - 生成新 AT + 新 RT，写 Cookie；
+  - 返回 200。
+  - 失败返回 401 + code=REFRESH_INVALID。
+- POST /api/auth/logout：读取 RT（Cookie），标记 revoked；清除 access_token、refresh_token Cookie；返回 200。
+- GET /api/auth/me 与 /api/auth/check：仅校验 AT（从 Cookie），成功返回用户信息。
+
+B. 中间件与签名
+- authenticateToken：只校验 access_token。
+  - 过期：401 + code=TOKEN_EXPIRED。
+  - 非法：401 + code=TOKEN_INVALID。
+- JWT 秘钥分离：JWT_ACCESS_SECRET、JWT_REFRESH_SECRET。
+- TTL：ACCESS_TOKEN_TTL=15m、REFRESH_TOKEN_TTL=7d（或 30d）。
+
+C. 数据库（最小表）
+- 表 refresh_tokens：id、user_id、token_hash（唯一）、expires_at、revoked_at、created_at、ip、user_agent、replaced_by_token_id。
+- 刷新时：校验 token_hash 是否存在且未过期未吊销；旋转时写入新记录并回填 replaced_by_token_id。
+
+D. Cookie 策略
+- HttpOnly=true、SameSite=Lax、Path=/、Secure=NODE_ENV==='production'。
+- domain 按部署需要设置；开发环境可不设置。
+
+E. 统一错误响应格式（供前端判定）
+- { success:false, code:'TOKEN_EXPIRED' | 'TOKEN_INVALID' | 'REFRESH_INVALID', message:'...' }
+
+F. 环境变量
+- JWT_ACCESS_SECRET、JWT_REFRESH_SECRET、ACCESS_TOKEN_TTL、REFRESH_TOKEN_TTL、NODE_ENV。
+
+五、联调步骤（建议顺序）
+1) 后端：新增 /refresh、/logout，改造 login 与中间件，确保 Cookie 签发与校验正常。
+2) 前端：
+  - 打通 axios 实例与拦截器；
+  - App 启动校验 /api/auth/check；
+  - 受保护路由接入 PrivateRoute；
+  - 登录/登出流程串通。
+3) 自测用例：
+  - 登录→访问 /me 成功；
+  - 人为让 AT 过期（临时将 TTL 改 10s）→ 正常刷新并重放；
+  - 旋转后复用旧 RT（抓包或重放）→ 401 + REFRESH_INVALID；
+  - 登出后访问 /me → 401；
+  - 多标签页登出同步；
+  - 429 刷新限频提示与容错。
+
+六、验收标准
+- 功能：所有联调自测用例通过；
+- 安全：RT 旋转与复用检测生效；
+- 体验：AT 过期自动刷新无感；
+- 观测：刷新成功/失败日志与原因可追踪。
+
+七、回滚策略
+- 保留旧 auth_token 读取逻辑的短期开关（仅灰度期间）；
+- 出现异常可切回单 Token；
+- 回滚后清理 refresh_tokens（可保留用于审计）。
+
+八、文件落地映射（你可按此清单实现）
+- 后端（plan/后端.txt 对应的服务）：
+  - 新增 POST /api/auth/refresh、POST /api/auth/logout；
+  - login 设置双 Cookie；中间件仅校验 access_token；
+  - 新增 refresh_tokens 表初始化。
+- 前端：
+  - src/utils/api.ts：axios 实例 + 刷新拦截 + 并发队列；
+  - src/services/authService.ts：login、logout、me、check、refresh（内部）；
+  - src/router/index.tsx：PrivateRoute；
+  - src/store/...：用户态与启动状态；
+  - src/components/Auth/Login：调用 login 并落地跳转。

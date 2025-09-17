@@ -1,13 +1,14 @@
 // src/features/editor/EditorPage.tsx
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { Row, Col, Card, Button, Select, Space, Divider, Tag } from 'antd';
-import { InfoCircleOutlined, DatabaseOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { Row, Col, Card, Select, Space, Divider, Tag } from 'antd';
+import { Button as FlexiButton, ThemeProvider } from '@daomu/flexi-ui';
+import { InfoCircleOutlined ,ThunderboltOutlined } from '@ant-design/icons';
 import CodeEditor from '@/components/CodeEditor/index';
 import { setCode, setLanguage, analyzeCode } from '@/store/slices/editorSlice';
 import type { RootState, AppDispatch } from '@/store/index';
-import { CacheManager } from '@/components/Cache';
+// import { CacheManager } from '@/components/Cache';
 import './EditorPage.css';
 import { FileUploader } from '@/components/CodeEditor/FileUploader';
 
@@ -21,10 +22,10 @@ import { FileUploader } from '@/components/CodeEditor/FileUploader';
 
 const EditorPage: React.FC = () => {
   // 1. 从Redux获取编辑器状态
-  const { code, language, isAnalyzing, analysisResult, cacheHit } = useSelector((state: RootState) => state.editor);
+  const { code, language, isAnalyzing, analysisResult} = useSelector((state: RootState) => state.editor);
   const dispatch = useDispatch<AppDispatch>();
   
-  const [showCacheManager, setShowCacheManager] = useState(false);
+  // const [showCacheManager, setShowCacheManager] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -76,7 +77,19 @@ const EditorPage: React.FC = () => {
             title="代码编辑器" 
             extra={
               <Space>
-                <Button 
+                <ThemeProvider defaultMode="light">
+                  <FlexiButton 
+                    size="sm"
+                    // type="primary" 
+                    onClick={handleAnalyze}
+                    loading={isAnalyzing}
+                    disabled={!code.trim()}
+                    icon={<ThunderboltOutlined />}
+                  >
+                    {isAnalyzing ? '分析中...' : '开始分析'}
+                  </FlexiButton>
+                </ThemeProvider>
+                {/* <Button 
                   type="primary" 
                   onClick={handleAnalyze}
                   loading={isAnalyzing}
@@ -84,14 +97,14 @@ const EditorPage: React.FC = () => {
                   icon={<ThunderboltOutlined />}
                 >
                   {isAnalyzing ? '分析中...' : '开始分析'}
-                </Button>
+                </Button> */}
                 
-                <Button 
+                {/* <Button 
                   icon={<DatabaseOutlined />}
                   onClick={() => setShowCacheManager(!showCacheManager)}
                 >
                   {showCacheManager ? '隐藏缓存管理' : '显示缓存管理'}
-                </Button>
+                </Button> */}
               </Space>
             }
           >
@@ -117,11 +130,11 @@ const EditorPage: React.FC = () => {
                 
                 <Col flex="auto">
                   <Space>
-                    {cacheHit && (
+                    {/* {cacheHit && (
                       <Tag color="green" icon={<DatabaseOutlined />}>
                         缓存命中
                       </Tag>
-                    )}
+                    )} */}
                     
                     {analysisResult && (
                       <Tag color="blue" icon={<InfoCircleOutlined />}>
@@ -135,7 +148,9 @@ const EditorPage: React.FC = () => {
               <Divider style={{ margin: '12px 0' }} />
               
               {/* 文件上传器 */}
-               <FileUploader onFileLoaded={handleFileLoaded} />
+              <ThemeProvider defaultMode="light">
+                <FileUploader onFileLoaded={handleFileLoaded} />
+              </ThemeProvider>
               
               {/* 代码编辑器 */}
               <CodeEditor
@@ -148,12 +163,12 @@ const EditorPage: React.FC = () => {
           </Card>
         </Col>
         
-        {/* 缓存管理器 */}
+        {/* 缓存管理器
         {showCacheManager && (
           <Col span={24}>
             <CacheManager />
           </Col>
-        )}
+        )} */}
       </Row>
     </div>
   );

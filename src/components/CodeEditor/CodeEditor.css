@@ -1,3 +1,7 @@
+@import 'tailwindcss';
+/* @config '../../tailwind.config.ts'; */
+
+
 .code-editor-container {
   width: 100%;
 }
@@ -11,4 +15,18 @@
 .editor-wrapper:focus-within {
   border-color: #1890ff;
   box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+}
+
+[data-theme="dark"] .file-uploader-container {
+  background-color: #0f0f0f  !important; /* 更深的背景色 */
+}
+
+/* 确保 FileUploader 组件的 margin 样式生效 */
+.file-uploader-container {
+  margin-bottom: 4rem !important; /* 对应 mb-16 */
+}
+
+/* 覆盖 flexi-ui 组件内部的 margin 样式 */
+.file-uploader-container > div {
+  margin-bottom: 4rem !important;
 }

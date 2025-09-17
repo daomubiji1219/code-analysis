@@ -15,8 +15,10 @@
   },
   "dependencies": {
     "@ant-design/icons": "^6.0.0",
+    "@daomu/flexi-ui": "workspace:*",
     "@monaco-editor/react": "^4.7.0",
     "@reduxjs/toolkit": "^2.8.2",
+    "@tailwindcss/vite": "^4.1.13",
     "antd": "^5.26.2",
     "axios": "^1.11.0",
     "lucide-react": "^0.525.0",
@@ -24,10 +26,10 @@
     "react-dom": "^19.1.0",
     "react-redux": "^9.2.0",
     "react-router-dom": "^7.7.0",
-    "recharts": "^3.0.2"
+    "recharts": "^3.0.2",
+    "tailwindcss": "^4.1.12"
   },
   "devDependencies": {
-    "@daomu/flexi-ui":"workspace:*",
     "@babel/core": "^7.27.7",
     "@babel/parser": "^7.27.7",
     "@eslint/js": "^9.29.0",
@@ -39,17 +41,20 @@
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^4.5.2",
     "@vitest/ui": "^3.2.4",
+    "babel-plugin-transform-remove-console": "^6.9.4",
     "eslint": "^9.29.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.20",
     "globals": "^16.2.0",
     "jsdom": "^26.1.0",
+    "rollup-plugin-visualizer": "^6.0.3",
+    "terser": "^5.44.0",
     "tsx": "^4.20.3",
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.34.1",
     "vite": "^7.0.0",
+    "vite-plugin-compression": "^0.5.1",
     "vite-plugin-top-level-await": "^1.6.0",
-
     "vitest": "^3.2.4"
   }
 }

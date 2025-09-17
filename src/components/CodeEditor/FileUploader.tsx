@@ -1,6 +1,9 @@
 import { useState } from "react";
-import { FileUploader as FlexiFileUploader } from "@daomu/flexi-ui/src/compoents/FileUploader/FileUploader.tsx";
-import type { UploadFile } from "@daomu/flexi-ui/src/compoents/FileUploader/FileUploader.tsx";
+import { useSelector } from 'react-redux';
+import { FileUploader as FlexiFileUploader, ThemeProvider } from "@daomu/flexi-ui";
+import type { UploadFile } from "@daomu/flexi-ui";
+import type { RootState } from '@/store/index';
+import './CodeEditor.css' 
 
 interface FileUploaderProps {
   onFileLoaded: (content: string, language: string) => void;
@@ -30,6 +33,8 @@ const showMessage = {
 
 export const FileUploader: React.FC<FileUploaderProps> = ({ onFileLoaded }) => {
   const [loading, setLoading] = useState(false);
+  // 从Redux获取主题状态
+  const theme = useSelector((state: RootState) => state.ui.theme);
 
   // 读取文件内容方法
   const readFileContent = (file: File): Promise<string> => {
@@ -72,11 +77,13 @@ export const FileUploader: React.FC<FileUploaderProps> = ({ onFileLoaded }) => {
   // 处理文件上传成功
   const handleSuccess = async (uploadFile: UploadFile) => {
     setLoading(true);
-    
+
     try {
       // 读取文件内容
       const content = await readFileContent(uploadFile.file);
-      const fileExtension = uploadFile.name.substring(uploadFile.name.lastIndexOf("."));
+      const fileExtension = uploadFile.name.substring(
+        uploadFile.name.lastIndexOf(".")
+      );
       const language = FILE_EXTENSIONS[fileExtension];
 
       // 将内容传递给编辑器
@@ -103,30 +110,37 @@ export const FileUploader: React.FC<FileUploaderProps> = ({ onFileLoaded }) => {
   };
 
   return (
-    <div style={{ marginBottom: 16 }}>
-      <FlexiFileUploader
-        action="#" // 由于我们只需要读取文件内容，不需要真正上传到服务器
-        urls={{
-          check: "http://localhost:3000/upload/check",
-          chunk: "http://localhost:3000/upload/chunk",
-          merge: "http://localhost:3000/upload/merge"
-        }}
+    <div   className='mb-16'>
+      <div className='file-uploader-container'  >
+        <ThemeProvider mode={theme === 'Dark' ? 'dark' : 'light'}>
+          <FlexiFileUploader
+            action="#" // 由于我们只需要读取文件内容，不需要真正上传到服务器
+            urls={{
+              check: "http://localhost:3000/upload/check",
+              chunk: "http://localhost:3000/upload/chunk",
+              merge: "http://localhost:3000/upload/merge",
+            }}
+            multiple={false} // 代码编辑器通常一次只处理一个文件
+            accept=".ts,.tsx,.js,.jsx,.html,.css" // 限制为支持的代码文件类型
+            maxSize={5 * 1024 * 1024} // 5MB限制
+            maxConcurrent={3} // 最大并发3个文件
+            beforeUpload={handleBeforeUpload}
+            onSuccess={handleSuccess}
+            onError={handleError}
+            onProgress={handleProgress}
+          />
+        </ThemeProvider>
+      </div>
 
-        multiple={false} // 代码编辑器通常一次只处理一个文件
-        accept=".ts,.tsx,.js,.jsx,.html,.css" // 限制为支持的代码文件类型
-        maxSize={5 * 1024 * 1024} // 5MB限制
-        maxConcurrent={3} // 最大并发3个文件
-        beforeUpload={handleBeforeUpload}
-        onSuccess={handleSuccess}
-        onError={handleError}
-        onProgress={handleProgress}
-      />
       {loading && (
-        <div style={{ 
-          marginTop: 8, 
-          color: '#1890ff',
-          fontSize: '14px'
-        }}>
+        <div
+          // style={{
+          //   marginTop: 8,
+          //   color: "#1890ff",
+          //   fontSize: "14px",
+          // }}
+          className="mt-2 text-[#1890ff] text-sm"
+        >
           正在处理文件...
         </div>
       )}

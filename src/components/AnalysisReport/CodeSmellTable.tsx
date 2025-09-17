@@ -1,7 +1,11 @@
 import React from 'react';
-import { Card, Table, Tag, Typography } from 'antd';
+import { Card, Tag, Typography } from 'antd';
 import { WarningOutlined } from '@ant-design/icons';
+import { DataTable, ThemeProvider } from '@daomu/flexi-ui';
+import type { Column } from '@daomu/flexi-ui';
 import { getSeverityColor } from './utils';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store/index';
 
 const { Text } = Typography;
 
@@ -11,6 +15,7 @@ interface CodeSmell {
   line: number;
   message: string;
   suggestion: string;
+  id?: string | number; // 添加 id 字段作为 rowKey
 }
 
 interface CodeSmellTableProps {
@@ -22,36 +27,51 @@ const CodeSmellTable: React.FC<CodeSmellTableProps> = ({ codeSmells }) => {
     return null;
   }
 
-  const columns = [
+  const theme = useSelector((state: RootState) => state.ui.theme);
+
+  // 为数据添加唯一 id
+  const dataWithId = codeSmells.map((smell, index) => ({
+    ...smell,
+    id: smell.id || index
+  }));
+
+  const columns: Column<CodeSmell>[] = [
     {
-      title: '类型',
-      dataIndex: 'type',
       key: 'type',
-      render: (type: string) => <Tag>{type}</Tag>
+      title: '类型',
+      width: 120,
+      sortable: true,
+      filterable: true,
+      render: (value: unknown) => <Tag>{String(value)}</Tag>
     },
     {
-      title: '严重程度',
-      dataIndex: 'severity',
       key: 'severity',
-      render: (severity: string) => (
-        <Tag color={getSeverityColor(severity)}>{severity}</Tag>
+      title: '严重程度',
+      width: 120,
+      sortable: true,
+      filterable: true,
+      render: (value: unknown) => (
+        <Tag color={getSeverityColor(String(value))}>{String(value)}</Tag>
       )
     },
     {
+      key: 'line',
       title: '行号',
-      dataIndex: 'line',
-      key: 'line'
+      width: 80,
+      sortable: true
     },
     {
+      key: 'message',
       title: '描述',
-      dataIndex: 'message',
-      key: 'message'
+      sortable: false,
+      filterable: true
     },
     {
-      title: '建议',
-      dataIndex: 'suggestion',
       key: 'suggestion',
-      render: (suggestion: string) => <Text type="secondary">{suggestion}</Text>
+      title: '建议',
+      sortable: false,
+      filterable: true,
+      render: (value: unknown) => <Text type="secondary">{String(value)}</Text>
     }
   ];
 
@@ -60,12 +80,18 @@ const CodeSmellTable: React.FC<CodeSmellTableProps> = ({ codeSmells }) => {
       title={<><WarningOutlined /> 代码异味 ({codeSmells.length})</>}
       style={{ marginBottom: '24px' }}
     >
-      <Table
-        columns={columns}
-        dataSource={codeSmells.map((smell, index) => ({ ...smell, key: index }))}
-        pagination={{ pageSize: 10 }}
-        scroll={{ x: 800 }}
-      />
+      <ThemeProvider mode={theme === 'Dark' ? 'dark' : 'light'}>
+        <DataTable<CodeSmell & Record<string, unknown>>
+          data={dataWithId}
+          columns={columns}
+          rowKey="id"
+          pagination={{
+            pageSize: 10,
+            showSizeChanger: true
+          }}
+          virtualScroll={codeSmells.length > 100}
+        />
+      </ThemeProvider>
     </Card>
   );
 };
